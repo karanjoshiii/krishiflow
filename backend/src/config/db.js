@@ -1,16 +1,33 @@
-const mongoose = require("mongoose");
+const { Pool } = require("pg");
+
+const pool = new Pool({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+
+    ssl: {
+        rejectUnauthorized: false
+    }
+});
 
 const connectDB = async () => {
     try {
-        const conn = await mongoose.connect(process.env.MONGO_URI);
+        const client = await pool.connect();
 
-        console.log(`MongoDB connected: ${conn.connection.host}`);
+        console.log("✅ Supabase PostgreSQL connected");
+
+        client.release();
     } catch (error) {
-        console.error("MongoDB connection failed:");
+        console.error("❌ PostgreSQL connection failed:");
         console.error(error.message);
 
-        process.exit(1);
+        throw error;
     }
 };
 
-module.exports = connectDB;
+module.exports = {
+    pool,
+    connectDB
+};

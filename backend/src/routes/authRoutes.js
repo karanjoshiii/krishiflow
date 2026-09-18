@@ -1,9 +1,9 @@
-const { protect, authorize } = require("../middleware/authMiddleware");
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-const User = require("../models/User");
+const { pool } = require("../config/db");
+const { protect, authorize } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -46,12 +46,13 @@ router.post("/register", async (req, res) => {
             });
         }
 
-        // Check if mobile already exists
-        const existingUser = await User.findOne({
-            mobile
-        });
+        // Check existing mobile
+        const existingUser = await pool.query(
+            "SELECT id FROM users WHERE mobile = $1",
+            [mobile]
+        );
 
-        if (existingUser) {
+        if (existingUser.rows.length > 0) {
             return res.status(409).json({
                 success: false,
                 message: "Mobile number is already registered."
@@ -64,33 +65,45 @@ router.post("/register", async (req, res) => {
             12
         );
 
-        // Create user
-        const user = await User.create({
-            name,
-            mobile,
-            email,
-            password: hashedPassword,
-            role
-        });
+        // Insert user
+        const result = await pool.query(
+            `
+            INSERT INTO users
+            (name, mobile, email, password, role)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING id, name, mobile, email, role, created_at
+            `,
+            [
+                name,
+                mobile,
+                email || null,
+                hashedPassword,
+                role
+            ]
+        );
+
+        const user = result.rows[0];
 
         return res.status(201).json({
             success: true,
             message: "Registration successful.",
             user: {
-                id: user._id,
+                id: user.id,
                 name: user.name,
                 mobile: user.mobile,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                created_at: user.created_at
             }
         });
 
     } catch (error) {
-        console.error("Registration error:", error);
+        console.error("Registration error:");
+        console.error(error);
 
         return res.status(500).json({
             success: false,
-            message: "Server error."
+            message: "Server error during registration."
         });
     }
 });
@@ -116,17 +129,32 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        // Find user
-        const user = await User.findOne({
-            mobile
-        });
+        // Find user in PostgreSQL
+        const result = await pool.query(
+            `
+            SELECT
+                id,
+                name,
+                mobile,
+                email,
+                password,
+                role,
+                created_at
+            FROM users
+            WHERE mobile = $1
+            `,
+            [mobile]
+        );
 
-        if (!user) {
+        // User not found
+        if (result.rows.length === 0) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid mobile number or password."
             });
         }
+
+        const user = result.rows[0];
 
         // Compare password
         const passwordCorrect = await bcrypt.compare(
@@ -141,10 +169,20 @@ router.post("/login", async (req, res) => {
             });
         }
 
+        // Check JWT secret
+        if (!process.env.JWT_SECRET) {
+            console.error("JWT_SECRET is missing.");
+
+            return res.status(500).json({
+                success: false,
+                message: "JWT configuration error."
+            });
+        }
+
         // Create JWT
         const token = jwt.sign(
             {
-                userId: user._id,
+                userId: user.id,
                 role: user.role
             },
             process.env.JWT_SECRET,
@@ -158,20 +196,22 @@ router.post("/login", async (req, res) => {
             message: "Login successful.",
             token,
             user: {
-                id: user._id,
+                id: user.id,
                 name: user.name,
                 mobile: user.mobile,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                created_at: user.created_at
             }
         });
 
     } catch (error) {
-        console.error("Login error:", error);
+        console.error("Login error:");
+        console.error(error);
 
         return res.status(500).json({
             success: false,
-            message: "Server error."
+            message: "Server error during login."
         });
     }
 });

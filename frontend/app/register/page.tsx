@@ -1,507 +1,695 @@
 "use client";
 
 import Link from "next/link";
+import { FormEvent, useState } from "react";
 import {
   ArrowLeft,
-  Building2,
+  ArrowRight,
+  Check,
   Eye,
   EyeOff,
   Landmark,
+  LockKeyhole,
+  Mail,
+  Phone,
+  ShieldCheck,
   Sprout,
+  UserRound,
+  Users,
 } from "lucide-react";
-import { useState } from "react";
+
+const API_URL = "http://localhost:5000";
 
 type Role = "FARMER" | "BUYER" | "GOVT_OFFICER";
 
 export default function RegisterPage() {
-  const [selectedRole, setSelectedRole] = useState<Role>("FARMER");
+  const [role, setRole] = useState<Role>("FARMER");
+
+  const [name, setName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const roles = [
-    {
-      id: "FARMER" as Role,
-      title: "Farmer",
-      description: "Book procurement slots and track payments",
-      icon: Sprout,
-    },
-    {
-      id: "BUYER" as Role,
-      title: "Buyer / Mandi Officer",
-      description: "Manage procurement and mandi operations",
-      icon: Building2,
-    },
-    {
-      id: "GOVT_OFFICER" as Role,
-      title: "Government Officer",
-      description: "Manage schemes and farmer welfare programs",
-      icon: Landmark,
-    },
-  ];
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function handleRegister(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    // Basic validation
+    if (!name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    if (!/^\d{10}$/.test(mobile)) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must contain at least 6 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await fetch(
+        `${API_URL}/api/auth/register`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: name.trim(),
+            mobile,
+            email: email.trim() || undefined,
+            password,
+            role,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Registration failed."
+        );
+      }
+
+      setSuccess(
+        "Registration successful! Redirecting you to login..."
+      );
+
+      // Clear password fields
+      setPassword("");
+      setConfirmPassword("");
+
+      // Redirect to login
+      setTimeout(() => {
+        window.location.href = "/login";
+      }, 1500);
+    } catch (error) {
+      if (error instanceof Error) {
+        setError(error.message);
+      } else {
+        setError(
+          "Unable to connect to the server. Please try again."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
-    <main className="min-h-screen bg-[#F7F8F3] text-[#173B2A]">
+    <main className="min-h-screen bg-[#f7faf5]">
+      <div className="grid min-h-screen lg:grid-cols-[0.85fr_1.15fr]">
 
-      {/* ================= HEADER ================= */}
-      <header className="border-b border-[#DDE5DC] bg-white">
-        <div className="mx-auto flex min-h-[72px] max-w-7xl items-center px-4 sm:px-6 lg:px-8">
+        {/* =====================================================
+            LEFT BRAND PANEL
+        ===================================================== */}
 
-          <Link
-            href="/"
-            className="flex items-center gap-2.5"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#176B45] text-white">
-              <Sprout size={23} />
-            </div>
+        <section className="relative hidden overflow-hidden bg-emerald-950 lg:block">
 
-            <div>
-              <h1 className="text-lg font-bold sm:text-xl">
-                Krishi<span className="text-[#C58A18]">flow</span>
-              </h1>
+          {/* Decorative circles */}
+          <div className="absolute -left-40 -top-40 h-[550px] w-[550px] rounded-full bg-emerald-700/30 blur-3xl" />
 
-              <p className="hidden text-[9px] font-medium uppercase tracking-wider text-gray-500 sm:block">
-                Smart Agricultural Procurement
-              </p>
-            </div>
-          </Link>
+          <div className="absolute -bottom-48 -right-48 h-[600px] w-[600px] rounded-full bg-amber-500/10 blur-3xl" />
 
-        </div>
-      </header>
+          <div className="relative flex min-h-screen flex-col justify-between p-12 xl:p-16">
 
-
-      {/* ================= REGISTRATION ================= */}
-      <section className="px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-
-        <div className="mx-auto w-full max-w-3xl">
-
-          {/* Back */}
-          <Link
-            href="/login"
-            className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[#176B45] hover:underline"
-          >
-            <ArrowLeft size={17} />
-            Back to Login
-          </Link>
-
-
-          {/* Heading */}
-          <div className="mb-7">
-            <p className="text-xs font-bold tracking-wider text-[#C58A18] sm:text-sm">
-              JOIN KRISHIFLOW
-            </p>
-
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Create your account
-            </h2>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 sm:text-base">
-              Select your role and provide your basic details to get started
-              with Krishiflow.
-            </p>
-          </div>
-
-
-          {/* ================= ROLE SELECTION ================= */}
-          <div className="mb-6 rounded-2xl border border-[#DDE5DC] bg-white p-4 shadow-sm sm:p-6">
-
-            <h3 className="text-base font-bold sm:text-lg">
-              Choose your account type
-            </h3>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Select the role that best describes you.
-            </p>
-
-
-            <div className="mt-5 grid gap-3 md:grid-cols-3">
-
-              {roles.map((role) => {
-                const Icon = role.icon;
-                const isSelected = selectedRole === role.id;
-
-                return (
-                  <button
-                    key={role.id}
-                    type="button"
-                    onClick={() => setSelectedRole(role.id)}
-                    aria-pressed={isSelected}
-                    className={`relative min-h-[140px] rounded-2xl border-2 p-4 text-left transition ${
-                      isSelected
-                        ? "border-[#176B45] bg-[#F0F7F2] shadow-sm"
-                        : "border-[#E1E6E1] bg-white hover:border-[#AFC4B4] hover:bg-[#FAFCFA]"
-                    }`}
-                  >
-
-                    {/* Selection indicator */}
-                    <div
-                      className={`absolute right-4 top-4 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
-                        isSelected
-                          ? "border-[#176B45] bg-[#176B45]"
-                          : "border-gray-300"
-                      }`}
-                    >
-                      {isSelected && (
-                        <span className="h-2 w-2 rounded-full bg-white" />
-                      )}
-                    </div>
-
-
-                    <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl ${
-                        isSelected
-                          ? "bg-[#176B45] text-white"
-                          : "bg-[#EAF1EB] text-[#176B45]"
-                      }`}
-                    >
-                      <Icon size={22} />
-                    </div>
-
-
-                    <h4 className="mt-4 pr-5 text-sm font-bold sm:text-base">
-                      {role.title}
-                    </h4>
-
-                    <p className="mt-1 text-xs leading-5 text-gray-500">
-                      {role.description}
-                    </p>
-
-                  </button>
-                );
-              })}
-
-            </div>
-          </div>
-
-
-          {/* ================= FORM ================= */}
-          <form className="rounded-2xl border border-[#DDE5DC] bg-white p-5 shadow-sm sm:p-7">
-
-            <div className="mb-6 border-b border-gray-100 pb-5">
-              <h3 className="text-xl font-bold">
-                {selectedRole === "FARMER"
-                  ? "Farmer Registration"
-                  : selectedRole === "BUYER"
-                  ? "Buyer / Mandi Officer Registration"
-                  : "Government Officer Registration"}
-              </h3>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Enter your account information below.
-              </p>
-            </div>
-
-
-            <div className="grid gap-5 md:grid-cols-2">
-
-              {/* Full Name */}
-              <div className="md:col-span-2">
-                <label
-                  htmlFor="name"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Full Name
-                </label>
-
-                <input
-                  id="name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Enter your full name"
-                  required
-                  className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                />
+            {/* LOGO */}
+            <Link
+              href="/"
+              className="flex w-fit items-center gap-3"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-xl shadow-black/20">
+                <Sprout size={27} />
               </div>
 
-
-              {/* Mobile */}
               <div>
-                <label
-                  htmlFor="mobile"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Mobile Number
-                </label>
+                <h1 className="text-xl font-black text-white">
+                  Krishi<span className="text-amber-400">flow</span>
+                </h1>
 
-                <input
-                  id="mobile"
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300/60">
+                  Smart Mandi Platform
+                </p>
+              </div>
+            </Link>
+
+            {/* CONTENT */}
+            <div className="max-w-xl">
+
+              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-700/50 bg-emerald-900/50 px-4 py-2 text-xs font-bold text-emerald-300">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                Join the digital mandi ecosystem
+              </div>
+
+              <h2 className="text-5xl font-black leading-[1.04] tracking-tight text-white xl:text-6xl">
+                Your crops.
+                <br />
+                Your time.
+                <br />
+                <span className="text-emerald-400">
+                  Your choice.
+                </span>
+              </h2>
+
+              <p className="mt-7 max-w-lg text-base leading-7 text-emerald-100/60">
+                Create your Krishiflow account and get a simpler way
+                to manage agricultural procurement, mandi visits and
+                government services.
+              </p>
+
+              {/* BENEFITS */}
+              <div className="mt-10 space-y-4">
+
+                <Benefit
+                  icon={<CalendarIcon />}
+                  title="Plan before you visit"
+                  text="Choose your procurement slot digitally."
+                />
+
+                <Benefit
+                  icon={<ShieldCheck size={19} />}
+                  title="Transparent process"
+                  text="Keep your booking and procurement information organized."
+                />
+
+                <Benefit
+                  icon={<Landmark size={19} />}
+                  title="Connected services"
+                  text="Discover useful government schemes in one place."
+                />
+
+              </div>
+
+            </div>
+
+            <p className="text-xs text-emerald-100/30">
+              Krishiflow • Smart agricultural procurement
+            </p>
+
+          </div>
+        </section>
+
+        {/* =====================================================
+            RIGHT REGISTER PANEL
+        ===================================================== */}
+
+        <section className="flex min-h-screen items-center justify-center px-5 py-8 sm:px-8">
+
+          <div className="w-full max-w-xl">
+
+            {/* MOBILE LOGO */}
+            <div className="mb-8 lg:hidden">
+
+              <Link
+                href="/"
+                className="flex items-center gap-3"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-lg">
+                  <Sprout size={25} />
+                </div>
+
+                <div>
+                  <h1 className="text-xl font-black text-emerald-950">
+                    Krishi<span className="text-amber-600">flow</span>
+                  </h1>
+
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    Smart Mandi Platform
+                  </p>
+                </div>
+              </Link>
+
+            </div>
+
+            {/* BACK */}
+            <Link
+              href="/"
+              className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-700"
+            >
+              <ArrowLeft size={16} />
+              Back to home
+            </Link>
+
+            {/* HEADING */}
+            <div>
+              <p className="text-sm font-black uppercase tracking-[0.2em] text-amber-600">
+                Get started
+              </p>
+
+              <h2 className="mt-2 text-4xl font-black tracking-tight text-emerald-950">
+                Create your account
+              </h2>
+
+              <p className="mt-3 text-sm leading-6 text-slate-500">
+                Choose your role and create your Krishiflow account.
+              </p>
+            </div>
+
+            {/* REGISTER CARD */}
+            <div className="mt-7 rounded-[1.7rem] border border-slate-200 bg-white p-5 shadow-xl shadow-emerald-950/5 sm:p-7">
+
+              <form
+                onSubmit={handleRegister}
+                className="space-y-5"
+              >
+
+                {/* =================================================
+                    ROLE SELECTOR
+                ================================================= */}
+
+                <div>
+                  <label className="mb-3 block text-sm font-bold text-slate-700">
+                    I am registering as
+                  </label>
+
+                  <div className="grid grid-cols-3 gap-2">
+
+                    <RoleButton
+                      active={role === "FARMER"}
+                      icon={<Sprout size={20} />}
+                      title="Farmer"
+                      onClick={() => setRole("FARMER")}
+                    />
+
+                    <RoleButton
+                      active={role === "BUYER"}
+                      icon={<Users size={20} />}
+                      title="Mandi Officer"
+                      onClick={() => setRole("BUYER")}
+                    />
+
+                    <RoleButton
+                      active={role === "GOVT_OFFICER"}
+                      icon={<Landmark size={20} />}
+                      title="Govt. Officer"
+                      onClick={() => setRole("GOVT_OFFICER")}
+                    />
+
+                  </div>
+                </div>
+
+                {/* NAME */}
+                <InputField
+                  label="Full name"
+                  icon={<UserRound size={18} />}
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={name}
+                  onChange={(value) => {
+                    setName(value);
+                    setError("");
+                  }}
+                />
+
+                {/* MOBILE */}
+                <InputField
+                  label="Mobile number"
+                  icon={<Phone size={18} />}
                   type="tel"
                   inputMode="numeric"
                   maxLength={10}
-                  autoComplete="tel"
-                  placeholder="10-digit mobile number"
-                  required
-                  className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
+                  placeholder="Enter 10-digit mobile number"
+                  value={mobile}
+                  onChange={(value) => {
+                    setMobile(
+                      value.replace(/\D/g, "").slice(0, 10)
+                    );
+                    setError("");
+                  }}
                 />
-              </div>
 
-
-              {/* Email */}
-              <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Email Address
-                  <span className="ml-1 font-normal text-gray-400">
-                    (Optional)
-                  </span>
-                </label>
-
-                <input
-                  id="email"
+                {/* EMAIL */}
+                <InputField
+                  label={
+                    <>
+                      Email address{" "}
+                      <span className="font-normal text-slate-400">
+                        (optional)
+                      </span>
+                    </>
+                  }
+                  icon={<Mail size={18} />}
                   type="email"
-                  autoComplete="email"
-                  placeholder="example@email.com"
-                  className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(value) => {
+                    setEmail(value);
+                    setError("");
+                  }}
                 />
-              </div>
 
+                {/* PASSWORD */}
+                <div>
+                  <label className="mb-2 block text-sm font-bold text-slate-700">
+                    Password
+                  </label>
 
-              {/* Farmer-specific field */}
-              {selectedRole === "FARMER" && (
-                <>
-                  <div>
-                    <label
-                      htmlFor="farmerId"
-                      className="mb-2 block text-sm font-semibold"
-                    >
-                      Kisan ID
-                    </label>
+                  <div className="relative">
+
+                    <LockKeyhole
+                      size={18}
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
 
                     <input
-                      id="farmerId"
-                      type="text"
-                      placeholder="Enter Kisan ID"
-                      className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
+                      type={
+                        showPassword
+                          ? "text"
+                          : "password"
+                      }
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setError("");
+                      }}
+                      placeholder="Create a password"
+                      className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-12 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                     />
-                  </div>
 
-                  <div>
-                    <label
-                      htmlFor="district"
-                      className="mb-2 block text-sm font-semibold"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowPassword(!showPassword)
+                      }
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-700"
                     >
-                      District
-                    </label>
+                      {showPassword ? (
+                        <EyeOff size={18} />
+                      ) : (
+                        <Eye size={18} />
+                      )}
+                    </button>
 
-                    <input
-                      id="district"
-                      type="text"
-                      placeholder="Enter your district"
-                      className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                    />
-                  </div>
-                </>
-              )}
-
-
-              {/* Buyer / Mandi Officer fields */}
-              {selectedRole === "BUYER" && (
-                <>
-                  <div>
-                    <label
-                      htmlFor="center"
-                      className="mb-2 block text-sm font-semibold"
-                    >
-                      Mandi / Procurement Center
-                    </label>
-
-                    <input
-                      id="center"
-                      type="text"
-                      placeholder="Enter center name"
-                      className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                    />
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="designation"
-                      className="mb-2 block text-sm font-semibold"
-                    >
-                      Designation
-                    </label>
-
-                    <input
-                      id="designation"
-                      type="text"
-                      placeholder="Enter designation"
-                      className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                    />
-                  </div>
-                </>
-              )}
-
-
-              {/* Government Officer fields */}
-              {selectedRole === "GOVT_OFFICER" && (
-                <>
-                  <div>
-                    <label
-                      htmlFor="department"
-                      className="mb-2 block text-sm font-semibold"
-                    >
-                      Department
-                    </label>
-
-                    <input
-                      id="department"
-                      type="text"
-                      placeholder="Enter department"
-                      className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="designation"
-                      className="mb-2 block text-sm font-semibold"
-                    >
-                      Designation
-                    </label>
-
-                    <input
-                      id="designation"
-                      type="text"
-                      placeholder="Enter designation"
-                      className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                    />
-                  </div>
-                </>
-              )}
-
-
-              {/* Password */}
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Password
-                </label>
-
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Create a password"
-                    required
-                    className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 pr-12 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={
-                      showPassword
-                        ? "Hide password"
-                        : "Show password"
-                    }
-                    className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
-                  >
-                    {showPassword ? (
-                      <EyeOff size={19} />
-                    ) : (
-                      <Eye size={19} />
-                    )}
-                  </button>
+                  <p className="mt-2 text-xs text-slate-400">
+                    Use at least 6 characters.
+                  </p>
                 </div>
-              </div>
 
+                {/* CONFIRM PASSWORD */}
+                <div>
+                  <label className="mb-2 block text-sm font-bold text-slate-700">
+                    Confirm password
+                  </label>
 
-              {/* Confirm Password */}
-              <div>
-                <label
-                  htmlFor="confirmPassword"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Confirm Password
-                </label>
+                  <div className="relative">
 
-                <div className="relative">
-                  <input
-                    id="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Confirm your password"
-                    required
-                    className="min-h-[52px] w-full rounded-xl border border-gray-300 px-4 pr-12 text-base outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/20"
-                  />
+                    <LockKeyhole
+                      size={18}
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowConfirmPassword(!showConfirmPassword)
-                    }
-                    aria-label={
-                      showConfirmPassword
-                        ? "Hide confirm password"
-                        : "Show confirm password"
-                    }
-                    className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
-                  >
-                    {showConfirmPassword ? (
-                      <EyeOff size={19} />
-                    ) : (
-                      <Eye size={19} />
-                    )}
-                  </button>
+                    <input
+                      type={
+                        showConfirmPassword
+                          ? "text"
+                          : "password"
+                      }
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        setError("");
+                      }}
+                      placeholder="Re-enter your password"
+                      className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-12 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowConfirmPassword(
+                          !showConfirmPassword
+                        )
+                      }
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-700"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff size={18} />
+                      ) : (
+                        <Eye size={18} />
+                      )}
+                    </button>
+
+                  </div>
                 </div>
+
+                {/* ERROR */}
+                {error && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-5 text-red-700">
+                    {error}
+                  </div>
+                )}
+
+                {/* SUCCESS */}
+                {success && (
+                  <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-5 text-emerald-700">
+                    <Check
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                    />
+                    {success}
+                  </div>
+                )}
+
+                {/* SUBMIT */}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="group flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                      Creating account...
+                    </>
+                  ) : (
+                    <>
+                      Create account
+                      <ArrowRight
+                        size={18}
+                        className="transition group-hover:translate-x-1"
+                      />
+                    </>
+                  )}
+                </button>
+
+              </form>
+
+              {/* LOGIN LINK */}
+              <div className="mt-6 border-t border-slate-100 pt-5 text-center">
+
+                <p className="text-sm text-slate-500">
+                  Already have an account?
+                </p>
+
+                <Link
+                  href="/login"
+                  className="mt-1 inline-block text-sm font-black text-emerald-700 transition hover:text-emerald-800"
+                >
+                  Sign in to Krishiflow
+                </Link>
+
               </div>
 
             </div>
 
-
-            {/* Terms */}
-            <div className="mt-6 flex items-start gap-3">
-              <input
-                id="terms"
-                type="checkbox"
-                required
-                className="mt-1 h-4 w-4 accent-[#176B45]"
-              />
-
-              <label
-                htmlFor="terms"
-                className="text-xs leading-5 text-gray-600"
-              >
-                I agree to the Krishiflow terms of service and understand that
-                my information will be used to provide procurement and
-                agricultural services.
-              </label>
+            {/* SECURITY */}
+            <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-slate-400">
+              <ShieldCheck size={15} />
+              Your information is protected with secure authentication.
             </div>
 
-
-            {/* Submit */}
-            <button
-              type="submit"
-              className="mt-6 min-h-[54px] w-full rounded-xl bg-[#176B45] px-5 py-3.5 font-bold text-white transition hover:bg-[#125638] focus:outline-none focus:ring-2 focus:ring-[#176B45] focus:ring-offset-2"
-            >
-              Create {selectedRole === "FARMER"
-                ? "Farmer"
-                : selectedRole === "BUYER"
-                ? "Buyer Account"
-                : "Government Officer Account"}
-            </button>
-
-
-            {/* Login */}
-            <p className="mt-6 text-center text-sm text-gray-600">
-              Already have an account?{" "}
-              <Link
-                href="/login"
-                className="font-bold text-[#176B45] hover:underline"
-              >
-                Login
-              </Link>
-            </p>
-
-          </form>
-
-        </div>
-      </section>
-
+          </div>
+        </section>
+      </div>
     </main>
+  );
+}
+
+
+/* ============================================================
+   ROLE BUTTON
+============================================================ */
+
+function RoleButton({
+  active,
+  icon,
+  title,
+  onClick,
+}: {
+  active: boolean;
+  icon: React.ReactNode;
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative flex min-h-[90px] flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition ${
+        active
+          ? "border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm"
+          : "border-slate-200 bg-slate-50 text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/50"
+      }`}
+    >
+      {active && (
+        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white">
+          <Check size={12} strokeWidth={3} />
+        </span>
+      )}
+
+      {icon}
+
+      <span className="text-xs font-bold leading-4">
+        {title}
+      </span>
+    </button>
+  );
+}
+
+
+/* ============================================================
+   INPUT FIELD
+============================================================ */
+
+function InputField({
+  label,
+  icon,
+  type,
+  placeholder,
+  value,
+  onChange,
+  inputMode,
+  maxLength,
+}: {
+  label: React.ReactNode;
+  icon: React.ReactNode;
+  type: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+  inputMode?: "text" | "numeric" | "email" | "tel" | "url" | "search";
+  maxLength?: number;
+}) {
+  return (
+    <div>
+      <label className="mb-2 block text-sm font-bold text-slate-700">
+        {label}
+      </label>
+
+      <div className="relative">
+
+        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+          {icon}
+        </span>
+
+        <input
+          type={type}
+          inputMode={inputMode}
+          maxLength={maxLength}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+        />
+
+      </div>
+    </div>
+  );
+}
+
+
+/* ============================================================
+   BENEFIT
+============================================================ */
+
+function Benefit({
+  icon,
+  title,
+  text,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="flex items-center gap-4">
+
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-emerald-300">
+        {icon}
+      </div>
+
+      <div>
+        <p className="text-sm font-bold text-white">
+          {title}
+        </p>
+
+        <p className="mt-1 text-xs text-emerald-100/40">
+          {text}
+        </p>
+      </div>
+
+    </div>
+  );
+}
+
+
+/* ============================================================
+   CALENDAR ICON
+============================================================ */
+
+function CalendarIcon() {
+  return (
+    <div className="flex h-[19px] w-[19px] items-center justify-center">
+      <svg
+        width="19"
+        height="19"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect
+          width="18"
+          height="18"
+          x="3"
+          y="4"
+          rx="2"
+        />
+        <line x1="16" x2="16" y1="2" y2="6" />
+        <line x1="8" x2="8" y1="2" y2="6" />
+        <line x1="3" x2="21" y1="10" y2="10" />
+      </svg>
+    </div>
   );
 }
