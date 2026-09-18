@@ -39,6 +39,18 @@ type DatabaseStatus =
 export default function IVRPage() {
   const router = useRouter();
 
+  /*
+   * API URL
+   *
+   * Production:
+   * NEXT_PUBLIC_API_URL=https://krishiflow-backend.onrender.com
+   *
+   * Local development:
+   * http://localhost:5000
+   */
+  const API_URL =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
   const [step, setStep] = useState<IVRStep>("guest");
   const [language, setLanguage] = useState<Language>("EN");
 
@@ -183,8 +195,13 @@ export default function IVRPage() {
       setDatabaseStatus("saving");
       setDatabaseMessage("Saving your details...");
 
+      /*
+       * IMPORTANT:
+       * Uses Vercel environment variable in production.
+       * Falls back to localhost during local development.
+       */
       const response = await fetch(
-        "http://localhost:5000/api/ivr/guest",
+        `${API_URL}/api/ivr/guest`,
         {
           method: "POST",
           headers: {
@@ -220,9 +237,13 @@ export default function IVRPage() {
 
       return true;
     } catch (error) {
-      console.error("IVR guest database error:", error);
+      console.error(
+        "IVR guest database error:",
+        error
+      );
 
       setDatabaseStatus("error");
+
       setDatabaseMessage(
         error instanceof Error
           ? error.message
@@ -238,7 +259,10 @@ export default function IVRPage() {
    */
   async function startGuestCall() {
     const cleanedName = guestName.trim();
-    const cleanedMobile = guestMobile.replace(/\D/g, "");
+    const cleanedMobile = guestMobile.replace(
+      /\D/g,
+      ""
+    );
 
     if (!cleanedName) {
       alert("Please enter your name.");
@@ -294,7 +318,9 @@ export default function IVRPage() {
    */
   function pressKey(key: string) {
     if (key === "⌫") {
-      setInput((previous) => previous.slice(0, -1));
+      setInput((previous) =>
+        previous.slice(0, -1)
+      );
       return;
     }
 
@@ -344,7 +370,10 @@ export default function IVRPage() {
     /*
      * Booking
      */
-    if (step === "booking" && value === "1") {
+    if (
+      step === "booking" &&
+      value === "1"
+    ) {
       setStep("confirm");
       return;
     }
@@ -352,7 +381,10 @@ export default function IVRPage() {
     /*
      * Confirmation
      */
-    if (step === "confirm" && value === "1") {
+    if (
+      step === "confirm" &&
+      value === "1"
+    ) {
       createBooking();
     }
   }
@@ -361,13 +393,15 @@ export default function IVRPage() {
    * Create booking
    *
    * IMPORTANT:
-   * Booking is now first saved to the real backend.
+   * Booking is first saved to the real backend.
    * localStorage is updated only after Supabase confirms success.
    */
   async function createBooking() {
     try {
       setDatabaseStatus("saving");
-      setDatabaseMessage("Creating your mandi booking...");
+      setDatabaseMessage(
+        "Creating your mandi booking..."
+      );
 
       const token = `KF-2026-${Math.floor(
         1000 + Math.random() * 9000
@@ -377,19 +411,25 @@ export default function IVRPage() {
         100000 + Math.random() * 900000
       ).toString();
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = new Date()
+        .toISOString()
+        .split("T")[0];
 
       /*
        * Get real IVR guest ID saved during registration.
        */
       const guestId =
-        localStorage.getItem("krishiflow_ivr_guest_id");
+        localStorage.getItem(
+          "krishiflow_ivr_guest_id"
+        );
 
       /*
        * Booking data sent to backend.
        */
       const bookingPayload = {
-        guestId: guestId ? Number(guestId) : null,
+        guestId: guestId
+          ? Number(guestId)
+          : null,
 
         farmerName: guestName,
         mobile: guestMobile,
@@ -424,15 +464,21 @@ export default function IVRPage() {
 
       /*
        * SEND BOOKING TO BACKEND
+       *
+       * IMPORTANT:
+       * No localhost here.
+       * Uses the deployed Render backend through API_URL.
        */
       const response = await fetch(
-        "http://localhost:5000/api/ivr/booking",
+        `${API_URL}/api/ivr/booking`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(bookingPayload),
+          body: JSON.stringify(
+            bookingPayload
+          ),
         }
       );
 
@@ -441,16 +487,21 @@ export default function IVRPage() {
       /*
        * Backend rejected booking.
        */
-      if (!response.ok || !data.success) {
+      if (
+        !response.ok ||
+        !data.success
+      ) {
         throw new Error(
-          data.message || "Failed to create booking"
+          data.message ||
+            "Failed to create booking"
         );
       }
 
       /*
        * Backend successfully created booking.
        */
-      const databaseBooking = data.booking;
+      const databaseBooking =
+        data.booking;
 
       /*
        * Update UI token/code.
@@ -462,13 +513,19 @@ export default function IVRPage() {
        * Existing booking
        */
       const existingBooking =
-        localStorage.getItem("krishiflow_booking");
+        localStorage.getItem(
+          "krishiflow_booking"
+        );
 
-      let previousBooking: Record<string, unknown> = {};
+      let previousBooking: Record<
+        string,
+        unknown
+      > = {};
 
       if (existingBooking) {
         try {
-          previousBooking = JSON.parse(existingBooking);
+          previousBooking =
+            JSON.parse(existingBooking);
         } catch {
           previousBooking = {};
         }
@@ -476,9 +533,6 @@ export default function IVRPage() {
 
       /*
        * Create frontend booking object.
-       *
-       * We keep the same structure your Farmer Ticket,
-       * Buyer Dashboard and Government Procurement pages use.
        */
       const updatedBooking = {
         ...previousBooking,
@@ -490,9 +544,10 @@ export default function IVRPage() {
           ? String(databaseBooking.id)
           : `IVR-${Date.now()}`,
 
-        databaseId: databaseBooking?.id
-          ? String(databaseBooking.id)
-          : "",
+        databaseId:
+          databaseBooking?.id
+            ? String(databaseBooking.id)
+            : "",
 
         /*
          * Guest details
@@ -566,7 +621,8 @@ export default function IVRPage() {
         /*
          * Timestamp
          */
-        createdAt: new Date().toISOString(),
+        createdAt:
+          new Date().toISOString(),
       };
 
       /*
@@ -588,9 +644,12 @@ export default function IVRPage() {
           mobile: guestMobile,
           source: "IVR",
           bookingToken: token,
-          databaseGuestId: guestId || "",
-          databaseBookingId: databaseBooking?.id || "",
-          createdAt: new Date().toISOString(),
+          databaseGuestId:
+            guestId || "",
+          databaseBookingId:
+            databaseBooking?.id || "",
+          createdAt:
+            new Date().toISOString(),
         })
       );
 
@@ -602,12 +661,17 @@ export default function IVRPage() {
         JSON.stringify({
           type: "BOOKING_CREATED",
           source: "IVR",
-          recipients: ["BUYER", "GOVT_OFFICER"],
+          recipients: [
+            "BUYER",
+            "GOVT_OFFICER",
+          ],
           farmerName: guestName,
           mobile: guestMobile,
           bookingToken: token,
-          databaseBookingId: databaseBooking?.id || "",
-          createdAt: new Date().toISOString(),
+          databaseBookingId:
+            databaseBooking?.id || "",
+          createdAt:
+            new Date().toISOString(),
         })
       );
 
@@ -615,13 +679,16 @@ export default function IVRPage() {
        * Notify existing pages
        */
       window.dispatchEvent(
-        new Event("krishiflow-booking-updated")
+        new Event(
+          "krishiflow-booking-updated"
+        )
       );
 
       /*
        * Database success
        */
       setDatabaseStatus("saved");
+
       setDatabaseMessage(
         "Booking saved successfully to Krishiflow database"
       );
@@ -631,7 +698,10 @@ export default function IVRPage() {
        */
       setStep("success");
     } catch (error) {
-      console.error("IVR booking database error:", error);
+      console.error(
+        "IVR booking database error:",
+        error
+      );
 
       setDatabaseStatus("error");
 
@@ -653,7 +723,9 @@ export default function IVRPage() {
    * End call
    */
   function endCall() {
-    if (typeof window !== "undefined") {
+    if (
+      typeof window !== "undefined"
+    ) {
       window.speechSynthesis?.cancel();
     }
 
@@ -665,7 +737,9 @@ export default function IVRPage() {
    * Restart
    */
   function startCallAgain() {
-    if (typeof window !== "undefined") {
+    if (
+      typeof window !== "undefined"
+    ) {
       window.speechSynthesis?.cancel();
     }
 
@@ -743,14 +817,18 @@ export default function IVRPage() {
                   </h1>
 
                   <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-                    Book mandi procurement slots through a simple
-                    voice-first interface designed for basic phone
-                    access.
+                    Book mandi procurement slots
+                    through a simple voice-first
+                    interface designed for basic
+                    phone access.
                   </p>
                 </div>
 
                 <div className="hidden rounded-2xl border border-white/10 bg-white/5 p-4 sm:block">
-                  <Phone size={24} className="text-emerald-400" />
+                  <Phone
+                    size={24}
+                    className="text-emerald-400"
+                  />
                 </div>
               </div>
             </div>
@@ -786,7 +864,9 @@ export default function IVRPage() {
                     <>
                       {/* WAVEFORM */}
                       <div className="mt-7 flex items-center justify-center gap-1">
-                        {Array.from({ length: 22 }).map(
+                        {Array.from({
+                          length: 22,
+                        }).map(
                           (_, index) => (
                             <span
                               key={index}
@@ -795,9 +875,11 @@ export default function IVRPage() {
                                 height: `${
                                   speaking
                                     ? 8 +
-                                      ((index * 17) % 30)
+                                      ((index * 17) %
+                                        30)
                                     : 5 +
-                                      ((index * 7) % 10)
+                                      ((index * 7) %
+                                        10)
                                 }px`,
                               }}
                             />
@@ -833,12 +915,14 @@ export default function IVRPage() {
                     </p>
 
                     <h2 className="mt-2 text-3xl font-black text-slate-950">
-                      Start your Krishiflow call
+                      Start your Krishiflow
+                      call
                     </h2>
 
                     <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">
-                      Enter your name and mobile number. No
-                      Krishiflow account is required for this demo.
+                      Enter your name and mobile
+                      number. No Krishiflow account
+                      is required for this demo.
                     </p>
                   </div>
 
@@ -853,7 +937,9 @@ export default function IVRPage() {
                         type="text"
                         value={guestName}
                         onChange={(event) =>
-                          setGuestName(event.target.value)
+                          setGuestName(
+                            event.target.value
+                          )
                         }
                         placeholder="Enter your full name"
                         className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
@@ -879,8 +965,14 @@ export default function IVRPage() {
                           onChange={(event) =>
                             setGuestMobile(
                               event.target.value
-                                .replace(/\D/g, "")
-                                .slice(0, 10)
+                                .replace(
+                                  /\D/g,
+                                  ""
+                                )
+                                .slice(
+                                  0,
+                                  10
+                                )
                             )
                           }
                           placeholder="10-digit mobile number"
@@ -890,31 +982,37 @@ export default function IVRPage() {
                     </div>
 
                     {/* DATABASE STATUS */}
-                    {databaseStatus !== "idle" && (
+                    {databaseStatus !==
+                      "idle" && (
                       <div
                         className={`flex items-center gap-3 rounded-2xl border p-4 ${
-                          databaseStatus === "saved"
+                          databaseStatus ===
+                          "saved"
                             ? "border-emerald-200 bg-emerald-50"
-                            : databaseStatus === "saving"
+                            : databaseStatus ===
+                              "saving"
                             ? "border-blue-200 bg-blue-50"
                             : "border-red-200 bg-red-50"
                         }`}
                       >
-                        {databaseStatus === "saving" && (
+                        {databaseStatus ===
+                          "saving" && (
                           <Loader2
                             size={20}
                             className="animate-spin text-blue-600"
                           />
                         )}
 
-                        {databaseStatus === "saved" && (
+                        {databaseStatus ===
+                          "saved" && (
                           <Database
                             size={20}
                             className="text-emerald-600"
                           />
                         )}
 
-                        {databaseStatus === "error" && (
+                        {databaseStatus ===
+                          "error" && (
                           <AlertCircle
                             size={20}
                             className="text-red-600"
@@ -924,25 +1022,31 @@ export default function IVRPage() {
                         <div>
                           <p
                             className={`text-sm font-black ${
-                              databaseStatus === "saved"
+                              databaseStatus ===
+                              "saved"
                                 ? "text-emerald-800"
-                                : databaseStatus === "saving"
+                                : databaseStatus ===
+                                  "saving"
                                 ? "text-blue-800"
                                 : "text-red-800"
                             }`}
                           >
-                            {databaseStatus === "saving"
+                            {databaseStatus ===
+                            "saving"
                               ? "Connecting to database"
-                              : databaseStatus === "saved"
+                              : databaseStatus ===
+                                "saved"
                               ? "Database Connected"
                               : "Database Error"}
                           </p>
 
                           <p
                             className={`mt-0.5 text-xs ${
-                              databaseStatus === "saved"
+                              databaseStatus ===
+                              "saved"
                                 ? "text-emerald-700"
-                                : databaseStatus === "saving"
+                                : databaseStatus ===
+                                  "saving"
                                 ? "text-blue-700"
                                 : "text-red-700"
                             }`}
@@ -955,11 +1059,17 @@ export default function IVRPage() {
 
                     {/* START */}
                     <button
-                      onClick={startGuestCall}
-                      disabled={databaseStatus === "saving"}
+                      onClick={
+                        startGuestCall
+                      }
+                      disabled={
+                        databaseStatus ===
+                        "saving"
+                      }
                       className="flex w-full items-center justify-center gap-3 rounded-2xl bg-emerald-600 py-4 font-black text-white shadow-xl shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {databaseStatus === "saving" ? (
+                      {databaseStatus ===
+                      "saving" ? (
                         <>
                           <Loader2
                             size={21}
@@ -969,16 +1079,21 @@ export default function IVRPage() {
                         </>
                       ) : (
                         <>
-                          <PhoneCall size={21} />
+                          <PhoneCall
+                            size={21}
+                          />
                           Start IVR Call
                         </>
                       )}
                     </button>
 
                     <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
-                      <ShieldCheck size={15} />
-                      Your details are securely sent through the
-                      Krishiflow backend
+                      <ShieldCheck
+                        size={15}
+                      />
+                      Your details are securely
+                      sent through the Krishiflow
+                      backend
                     </div>
                   </div>
                 </div>
@@ -999,7 +1114,8 @@ export default function IVRPage() {
                   </h2>
 
                   <p className="mt-2 text-sm text-slate-500">
-                    Calling +91 {guestMobile}
+                    Calling +91{" "}
+                    {guestMobile}
                   </p>
 
                   <div className="mx-auto mt-4 max-w-sm rounded-2xl bg-slate-50 p-4">
@@ -1013,12 +1129,18 @@ export default function IVRPage() {
                   </div>
 
                   <div className="mx-auto mt-4 flex max-w-sm items-center justify-center gap-2 text-xs font-bold text-emerald-600">
-                    <Database size={15} />
+                    <Database
+                      size={15}
+                    />
                     Guest registered successfully
                   </div>
 
                   <button
-                    onClick={() => setStep("language")}
+                    onClick={() =>
+                      setStep(
+                        "language"
+                      )
+                    }
                     className="mt-7 rounded-2xl bg-emerald-600 px-8 py-4 font-black text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700"
                   >
                     Answer Call
@@ -1042,7 +1164,9 @@ export default function IVRPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <button
                       onClick={() =>
-                        handleMenuSelection("1")
+                        handleMenuSelection(
+                          "1"
+                        )
                       }
                       className="rounded-2xl border-2 border-slate-200 bg-white p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-50"
                     >
@@ -1057,7 +1181,9 @@ export default function IVRPage() {
 
                     <button
                       onClick={() =>
-                        handleMenuSelection("2")
+                        handleMenuSelection(
+                          "2"
+                        )
                       }
                       className="rounded-2xl border-2 border-slate-200 bg-white p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-50"
                     >
@@ -1089,7 +1215,9 @@ export default function IVRPage() {
                   <div className="grid gap-3">
                     <button
                       onClick={() =>
-                        handleMenuSelection("1")
+                        handleMenuSelection(
+                          "1"
+                        )
                       }
                       className="flex items-center gap-4 rounded-2xl border border-slate-200 p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-50"
                     >
@@ -1103,14 +1231,17 @@ export default function IVRPage() {
                         </p>
 
                         <p className="text-sm text-slate-500">
-                          Schedule crop procurement
+                          Schedule crop
+                          procurement
                         </p>
                       </div>
                     </button>
 
                     <button
                       onClick={() =>
-                        handleMenuSelection("2")
+                        handleMenuSelection(
+                          "2"
+                        )
                       }
                       className="flex items-center gap-4 rounded-2xl border border-slate-200 p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-50"
                     >
@@ -1124,14 +1255,17 @@ export default function IVRPage() {
                         </p>
 
                         <p className="text-sm text-slate-500">
-                          Check DBT payment status
+                          Check DBT
+                          payment status
                         </p>
                       </div>
                     </button>
 
                     <button
                       onClick={() =>
-                        handleMenuSelection("3")
+                        handleMenuSelection(
+                          "3"
+                        )
                       }
                       className="flex items-center gap-4 rounded-2xl border border-slate-200 p-5 text-left transition hover:border-emerald-500 hover:bg-emerald-50"
                     >
@@ -1145,7 +1279,8 @@ export default function IVRPage() {
                         </p>
 
                         <p className="text-sm text-slate-500">
-                          Check your mandi booking
+                          Check your mandi
+                          booking
                         </p>
                       </div>
                     </button>
@@ -1159,7 +1294,9 @@ export default function IVRPage() {
                   <div className="rounded-3xl border border-emerald-100 bg-emerald-50 p-6">
                     <div className="flex items-start gap-4">
                       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white">
-                        <ShieldCheck size={23} />
+                        <ShieldCheck
+                          size={23}
+                        />
                       </div>
 
                       <div>
@@ -1172,7 +1309,8 @@ export default function IVRPage() {
                         </h2>
 
                         <p className="mt-1 text-sm text-slate-600">
-                          {guestName} • +91 {guestMobile}
+                          {guestName} • +91{" "}
+                          {guestMobile}
                         </p>
                       </div>
                     </div>
@@ -1197,7 +1335,9 @@ export default function IVRPage() {
 
                   <button
                     onClick={() =>
-                      handleMenuSelection("1")
+                      handleMenuSelection(
+                        "1"
+                      )
                     }
                     className="mt-5 w-full rounded-2xl bg-emerald-600 py-4 font-black text-white shadow-lg transition hover:bg-emerald-700"
                   >
@@ -1254,12 +1394,18 @@ export default function IVRPage() {
 
                     <button
                       onClick={() =>
-                        handleMenuSelection("1")
+                        handleMenuSelection(
+                          "1"
+                        )
                       }
-                      disabled={databaseStatus === "saving"}
+                      disabled={
+                        databaseStatus ===
+                        "saving"
+                      }
                       className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 font-black text-white shadow-lg transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {databaseStatus === "saving" ? (
+                      {databaseStatus ===
+                      "saving" ? (
                         <>
                           <Loader2
                             size={20}
@@ -1269,13 +1415,17 @@ export default function IVRPage() {
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 size={20} />
-                          Press 1 — Confirm Booking
+                          <CheckCircle2
+                            size={20}
+                          />
+                          Press 1 — Confirm
+                          Booking
                         </>
                       )}
                     </button>
 
-                    {databaseStatus === "error" && (
+                    {databaseStatus ===
+                      "error" && (
                       <div className="mt-4 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-left">
                         <AlertCircle
                           size={19}
@@ -1288,7 +1438,9 @@ export default function IVRPage() {
                           </p>
 
                           <p className="mt-1 text-xs text-red-700">
-                            {databaseMessage}
+                            {
+                              databaseMessage
+                            }
                           </p>
                         </div>
                       </div>
@@ -1301,7 +1453,9 @@ export default function IVRPage() {
               {step === "success" && (
                 <div className="py-10 text-center">
                   <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                    <CheckCircle2 size={42} />
+                    <CheckCircle2
+                      size={42}
+                    />
                   </div>
 
                   <p className="mt-6 text-xs font-bold uppercase tracking-widest text-emerald-600">
@@ -1313,8 +1467,9 @@ export default function IVRPage() {
                   </h2>
 
                   <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">
-                    Your booking has been added to Krishiflow.
-                    The mandi buyer and government procurement
+                    Your booking has been added
+                    to Krishiflow. The mandi buyer
+                    and government procurement
                     officer can now process it.
                   </p>
 
@@ -1339,8 +1494,8 @@ export default function IVRPage() {
                     </div>
 
                     <p className="mt-4 text-xs text-slate-400">
-                      SMS confirmation simulated for +91{" "}
-                      {guestMobile}
+                      SMS confirmation simulated
+                      for +91 {guestMobile}
                     </p>
                   </div>
 
@@ -1358,14 +1513,17 @@ export default function IVRPage() {
                     </p>
 
                     <p className="mt-3 text-xs text-slate-500">
-                      Wheat • Azadpur Mandi • 10 AM – 11 AM
+                      Wheat • Azadpur Mandi • 10
+                      AM – 11 AM
                     </p>
                   </div>
 
                   <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
                     <button
                       onClick={() =>
-                        router.push("/farmer/ticket")
+                        router.push(
+                          "/farmer/ticket"
+                        )
                       }
                       className="rounded-2xl bg-emerald-600 px-7 py-4 font-black text-white shadow-lg transition hover:bg-emerald-700"
                     >
@@ -1373,7 +1531,9 @@ export default function IVRPage() {
                     </button>
 
                     <button
-                      onClick={() => setStep("ended")}
+                      onClick={() =>
+                        setStep("ended")
+                      }
                       className="rounded-2xl border border-slate-200 bg-white px-7 py-4 font-black text-slate-700 transition hover:bg-slate-50"
                     >
                       End Call
@@ -1389,7 +1549,9 @@ export default function IVRPage() {
                   title="Payment Status"
                   description={speechText}
                   buttonText="Back to Main Menu"
-                  onClick={() => setStep("menu")}
+                  onClick={() =>
+                    setStep("menu")
+                  }
                 />
               )}
 
@@ -1400,7 +1562,9 @@ export default function IVRPage() {
                   title="Booking Status"
                   description={speechText}
                   buttonText="Back to Main Menu"
-                  onClick={() => setStep("menu")}
+                  onClick={() =>
+                    setStep("menu")
+                  }
                 />
               )}
 
@@ -1420,7 +1584,9 @@ export default function IVRPage() {
                   </p>
 
                   <button
-                    onClick={startCallAgain}
+                    onClick={
+                      startCallAgain
+                    }
                     className="mt-6 rounded-2xl bg-emerald-600 px-7 py-4 font-black text-white"
                   >
                     Call Again
@@ -1441,30 +1607,36 @@ export default function IVRPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              A farmer can start the prototype without having a
-              Krishiflow account.
+              A farmer can start the prototype
+              without having a Krishiflow account.
             </p>
 
             <div className="mt-6 space-y-3">
               <FlowItem
                 number="1"
                 text="Enter name & mobile"
-                active={step === "guest"}
+                active={
+                  step === "guest"
+                }
               />
 
               <FlowItem
                 number="2"
                 text="Save guest to database"
                 active={
-                  databaseStatus === "saving" ||
-                  databaseStatus === "saved"
+                  databaseStatus ===
+                    "saving" ||
+                  databaseStatus ===
+                    "saved"
                 }
               />
 
               <FlowItem
                 number="3"
                 text="Select language"
-                active={step === "language"}
+                active={
+                  step === "language"
+                }
               />
 
               <FlowItem
@@ -1479,13 +1651,17 @@ export default function IVRPage() {
               <FlowItem
                 number="5"
                 text="Review available slot"
-                active={step === "confirm"}
+                active={
+                  step === "confirm"
+                }
               />
 
               <FlowItem
                 number="6"
                 text="Confirm booking"
-                active={step === "success"}
+                active={
+                  step === "success"
+                }
               />
 
               <FlowItem
@@ -1505,8 +1681,9 @@ export default function IVRPage() {
               </p>
 
               <p className="mt-1 text-xs leading-5 text-amber-800">
-                This is a browser-based IVR simulation. It does
-                not place a real telephone call or process real
+                This is a browser-based IVR
+                simulation. It does not place a
+                real telephone call or process real
                 payments.
               </p>
             </div>
