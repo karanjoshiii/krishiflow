@@ -11,37 +11,49 @@ import {
   Ticket,
   UserRound,
   XCircle,
+  IndianRupee,
+  RefreshCw,
+  Database,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-type Booking = {
-  id?: string;
+/* =========================================================
+   TYPES
+========================================================= */
 
-  farmerName?: string;
-  farmerMobile?: string;
+type BookingStatus =
+  | "PENDING"
+  | "ACCEPTED"
+  | "DECLINED"
+  | "REJECTED";
+
+type Booking = {
+  id: string;
+
+  farmerName: string;
+  farmerMobile: string;
   farmerEmail?: string;
 
-  crop?: string;
-  quantity?: string | number;
-  unit?: string;
+  crop: string;
+  quantity: string | number;
+  unit: string;
 
-  center?: string;
-  mandi?: string;
-  city?: string;
-  state?: string;
+  center: string;
+  mandi: string;
+  city: string;
+  state: string;
 
-  date?: string;
-  slot?: string;
+  date: string;
+  slot: string;
   slotId?: string;
 
-  token?: string;
-  confirmationCode?: string;
+  token: string;
+  confirmationCode: string;
 
-  status?: "PENDING" | "ACCEPTED" | "DECLINED" | "REJECTED";
-
-  buyerStatus?: "PENDING" | "ACCEPTED" | "DECLINED";
-  governmentStatus?: "PENDING" | "ACCEPTED" | "DECLINED";
+  status: BookingStatus;
+  buyerStatus: "PENDING" | "ACCEPTED" | "DECLINED";
+  governmentStatus: "PENDING" | "ACCEPTED" | "DECLINED";
 
   buyerName?: string;
   buyerMobile?: string;
@@ -52,18 +64,210 @@ type Booking = {
 
   buyerAcceptedAt?: string;
 
-  estimatedValue?: number;
-  mandiPrice?: number;
+  estimatedValue: number;
+  mandiPrice: number;
 
   qrData?: string;
 
   createdAt?: string;
+
+  isDemo?: boolean;
 };
 
-const API_URL = "http://localhost:5000";
+/* =========================================================
+   API
+========================================================= */
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "https://krishiflow-backend.onrender.com";
 
 /* =========================================================
-   CONVERT DATABASE BOOKING → FRONTEND BOOKING
+   DEMO BOOKINGS
+========================================================= */
+
+const DEMO_BOOKINGS: Booking[] = [
+  {
+    id: "demo-1001",
+    farmerName: "Ramesh Kumar",
+    farmerMobile: "9876543210",
+    farmerEmail: "ramesh@example.com",
+
+    crop: "Wheat",
+    quantity: 42,
+    unit: "Quintal",
+
+    center: "Ghaziabad Procurement Centre",
+    mandi: "Ghaziabad Mandi",
+    city: "Ghaziabad",
+    state: "Uttar Pradesh",
+
+    date: "2026-09-20",
+    slot: "09:00 AM - 10:00 AM",
+    slotId: "SLOT-0900",
+
+    token: "KRF-WHT-1042",
+    confirmationCode: "KRF7284",
+
+    status: "PENDING",
+    buyerStatus: "PENDING",
+    governmentStatus: "PENDING",
+
+    estimatedValue: 105000,
+    mandiPrice: 2500,
+
+    qrData: "KRF-WHT-1042",
+
+    createdAt: "2026-09-19T08:30:00",
+    isDemo: true,
+  },
+
+  {
+    id: "demo-1002",
+    farmerName: "Suresh Pal",
+    farmerMobile: "9812345678",
+
+    crop: "Paddy",
+    quantity: 35,
+    unit: "Quintal",
+
+    center: "Modinagar Procurement Centre",
+    mandi: "Modinagar Mandi",
+    city: "Modinagar",
+    state: "Uttar Pradesh",
+
+    date: "2026-09-20",
+    slot: "10:00 AM - 11:00 AM",
+    slotId: "SLOT-1000",
+
+    token: "KRF-PDY-2187",
+    confirmationCode: "KRF4192",
+
+    status: "PENDING",
+    buyerStatus: "PENDING",
+    governmentStatus: "PENDING",
+
+    estimatedValue: 89250,
+    mandiPrice: 2550,
+
+    qrData: "KRF-PDY-2187",
+
+    createdAt: "2026-09-19T09:10:00",
+    isDemo: true,
+  },
+
+  {
+    id: "demo-1003",
+    farmerName: "Vijay Singh",
+    farmerMobile: "9765432109",
+
+    crop: "Mustard",
+    quantity: 28,
+    unit: "Quintal",
+
+    center: "Loni Procurement Centre",
+    mandi: "Loni Mandi",
+    city: "Loni",
+    state: "Uttar Pradesh",
+
+    date: "2026-09-20",
+    slot: "11:00 AM - 12:00 PM",
+    slotId: "SLOT-1100",
+
+    token: "KRF-MST-3261",
+    confirmationCode: "KRF5638",
+
+    status: "ACCEPTED",
+    buyerStatus: "ACCEPTED",
+    governmentStatus: "PENDING",
+
+    buyerName: "Rajesh Sharma",
+    buyerMobile: "9898989898",
+    buyerRole: "Mandi Officer",
+
+    stallNumber: "S-04",
+    gateNumber: "G-02",
+
+    buyerAcceptedAt: "2026-09-19T10:15:00",
+
+    estimatedValue: 140000,
+    mandiPrice: 5000,
+
+    qrData: "KRF-MST-3261",
+
+    createdAt: "2026-09-19T10:00:00",
+    isDemo: true,
+  },
+
+  {
+    id: "demo-1004",
+    farmerName: "Anil Yadav",
+    farmerMobile: "9123456780",
+
+    crop: "Maize",
+    quantity: 50,
+    unit: "Quintal",
+
+    center: "Hapur Procurement Centre",
+    mandi: "Hapur Mandi",
+    city: "Hapur",
+    state: "Uttar Pradesh",
+
+    date: "2026-09-21",
+    slot: "09:00 AM - 10:00 AM",
+    slotId: "SLOT-0900",
+
+    token: "KRF-MZE-4512",
+    confirmationCode: "KRF8317",
+
+    status: "PENDING",
+    buyerStatus: "PENDING",
+    governmentStatus: "PENDING",
+
+    estimatedValue: 110000,
+    mandiPrice: 2200,
+
+    qrData: "KRF-MZE-4512",
+
+    createdAt: "2026-09-19T11:20:00",
+    isDemo: true,
+  },
+
+  {
+    id: "demo-1005",
+    farmerName: "Mahesh Verma",
+    farmerMobile: "9988776655",
+
+    crop: "Barley",
+    quantity: 31,
+    unit: "Quintal",
+
+    center: "Bulandshahr Procurement Centre",
+    mandi: "Bulandshahr Mandi",
+    city: "Bulandshahr",
+    state: "Uttar Pradesh",
+
+    date: "2026-09-21",
+    slot: "12:00 PM - 01:00 PM",
+    slotId: "SLOT-1200",
+
+    token: "KRF-BRL-5920",
+    confirmationCode: "KRF2946",
+
+    status: "DECLINED",
+    buyerStatus: "DECLINED",
+    governmentStatus: "PENDING",
+
+    estimatedValue: 83700,
+    mandiPrice: 2700,
+
+    createdAt: "2026-09-19T12:00:00",
+    isDemo: true,
+  },
+];
+
+/* =========================================================
+   DATABASE → FRONTEND
 ========================================================= */
 
 function formatDatabaseBooking(
@@ -72,36 +276,33 @@ function formatDatabaseBooking(
   return {
     id: booking.id
       ? String(booking.id)
-      : undefined,
+      : `booking-${Date.now()}`,
 
     farmerName:
-      String(
-        booking.farmer_name || "Farmer"
-      ),
+      booking.farmer_name
+        ? String(booking.farmer_name)
+        : "Registered Farmer",
 
     farmerMobile:
-      String(
-        booking.mobile ||
-          "Not available"
-      ),
+      booking.mobile
+        ? String(booking.mobile)
+        : "Mobile not provided",
 
     farmerEmail:
       booking.farmer_email
-        ? String(
-            booking.farmer_email
-          )
+        ? String(booking.farmer_email)
         : undefined,
 
     crop:
       booking.crop
         ? String(booking.crop)
-        : "Not available",
+        : "Agricultural Crop",
 
     quantity:
       booking.quantity !== undefined &&
       booking.quantity !== null
         ? String(booking.quantity)
-        : undefined,
+        : "10",
 
     unit:
       booking.unit
@@ -111,34 +312,32 @@ function formatDatabaseBooking(
     center:
       booking.center
         ? String(booking.center)
-        : undefined,
+        : "Main Procurement Centre",
 
     mandi:
       booking.mandi
         ? String(booking.mandi)
-        : undefined,
+        : "Krishiflow Mandi",
 
     city:
       booking.city
         ? String(booking.city)
-        : undefined,
+        : "Ghaziabad",
 
     state:
       booking.state
         ? String(booking.state)
-        : undefined,
+        : "Uttar Pradesh",
 
     date:
       booking.booking_date
-        ? String(
-            booking.booking_date
-          )
-        : undefined,
+        ? String(booking.booking_date)
+        : "2026-09-20",
 
     slot:
       booking.slot
         ? String(booking.slot)
-        : undefined,
+        : "09:00 AM - 10:00 AM",
 
     slotId:
       booking.slot_id
@@ -148,20 +347,18 @@ function formatDatabaseBooking(
     token:
       booking.token
         ? String(booking.token)
-        : undefined,
+        : `KRF-${String(booking.id || "1000")}`,
 
     confirmationCode:
       booking.confirmation_code
-        ? String(
-            booking.confirmation_code
-          )
-        : undefined,
+        ? String(booking.confirmation_code)
+        : "KRF0000",
 
     status:
       booking.status
         ? (String(
             booking.status
-          ).toUpperCase() as Booking["status"])
+          ).toUpperCase() as BookingStatus)
         : "PENDING",
 
     buyerStatus:
@@ -180,77 +377,57 @@ function formatDatabaseBooking(
 
     buyerName:
       booking.buyer_name
-        ? String(
-            booking.buyer_name
-          )
+        ? String(booking.buyer_name)
         : undefined,
 
     buyerMobile:
       booking.buyer_mobile
-        ? String(
-            booking.buyer_mobile
-          )
+        ? String(booking.buyer_mobile)
         : undefined,
 
     buyerRole:
       booking.buyer_role
-        ? String(
-            booking.buyer_role
-          )
+        ? String(booking.buyer_role)
         : undefined,
 
     stallNumber:
       booking.stall_number
-        ? String(
-            booking.stall_number
-          )
+        ? String(booking.stall_number)
         : undefined,
 
     gateNumber:
       booking.gate_number
-        ? String(
-            booking.gate_number
-          )
+        ? String(booking.gate_number)
         : undefined,
 
     buyerAcceptedAt:
       booking.buyer_accepted_at
-        ? String(
-            booking.buyer_accepted_at
-          )
+        ? String(booking.buyer_accepted_at)
         : undefined,
 
     estimatedValue:
-      booking.estimated_value !==
-        undefined &&
+      booking.estimated_value !== undefined &&
       booking.estimated_value !== null
-        ? Number(
-            booking.estimated_value
-          )
-        : undefined,
+        ? Number(booking.estimated_value)
+        : 0,
 
     mandiPrice:
-      booking.mandi_price !==
-        undefined &&
+      booking.mandi_price !== undefined &&
       booking.mandi_price !== null
-        ? Number(
-            booking.mandi_price
-          )
-        : undefined,
+        ? Number(booking.mandi_price)
+        : 0,
 
     qrData:
       booking.qr_data
-        ? String(
-            booking.qr_data
-          )
+        ? String(booking.qr_data)
         : undefined,
 
     createdAt:
       booking.created_at
-        ? String(
-            booking.created_at
-          )
+        ? String(booking.created_at)
         : undefined,
+
+    isDemo: false,
   };
 }
 
@@ -271,31 +448,38 @@ export default function FarmerBookingsPage() {
   const [error, setError] =
     useState("");
 
+  const [isDemoMode, setIsDemoMode] =
+    useState(false);
+
   /* =========================================================
-     LOAD REAL DATABASE BOOKINGS
+     LOAD BOOKINGS
   ========================================================= */
 
   const loadBookings = async () => {
     try {
       setError("");
 
-      const response =
-        await fetch(
-          `${API_URL}/api/buyer/bookings`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-            cache: "no-store",
-          }
+      const response = await fetch(
+        `${API_URL}/api/buyer/bookings`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Server returned ${response.status}`
         );
+      }
 
       const data =
         await response.json();
 
-      if (!response.ok || !data.success) {
+      if (!data.success) {
         throw new Error(
           data.message ||
             "Unable to load bookings."
@@ -306,10 +490,7 @@ export default function FarmerBookingsPage() {
         Array.isArray(data.bookings)
           ? data.bookings.map(
               (
-                booking: Record<
-                  string,
-                  unknown
-                >
+                booking: Record<string, unknown>
               ) =>
                 formatDatabaseBooking(
                   booking
@@ -317,40 +498,61 @@ export default function FarmerBookingsPage() {
             )
           : [];
 
-      setBookings(
-        databaseBookings
-      );
+      /*
+       * If database has no bookings,
+       * show demo data for prototype.
+       */
+      if (databaseBookings.length === 0) {
+        setBookings(
+          DEMO_BOOKINGS.map((booking) => ({
+            ...booking,
+          }))
+        );
 
+        setIsDemoMode(true);
+      } else {
+        setBookings(databaseBookings);
+        setIsDemoMode(false);
+      }
     } catch (err) {
       console.error(
-        "Unable to load buyer bookings:",
+        "Buyer booking API error:",
         err
       );
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to connect to the KrishiFlow server."
+      /*
+       * IMPORTANT:
+       * Prototype fallback.
+       * The UI remains usable even when
+       * Render/backend is temporarily unavailable.
+       */
+
+      setBookings(
+        DEMO_BOOKINGS.map((booking) => ({
+          ...booking,
+        }))
       );
 
-      setBookings([]);
+      setIsDemoMode(true);
 
+      setError(
+        "Live booking service is temporarily unavailable. Showing prototype data."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   /* =========================================================
-     INITIAL LOAD + REFRESH
+     INITIAL LOAD
   ========================================================= */
 
   useEffect(() => {
     loadBookings();
 
-    const handleBookingUpdate =
-      () => {
-        loadBookings();
-      };
+    const handleBookingUpdate = () => {
+      loadBookings();
+    };
 
     const handleStorage = () => {
       loadBookings();
@@ -380,7 +582,7 @@ export default function FarmerBookingsPage() {
   }, []);
 
   /* =========================================================
-     GET LOGGED-IN BUYER
+     BUYER
   ========================================================= */
 
   const getLoggedInBuyer = () => {
@@ -390,9 +592,9 @@ export default function FarmerBookingsPage() {
 
       if (!savedUser) {
         return {
-          name: "Mandi Buyer",
-          mobile: "",
-          role: "MANDI BUYER",
+          name: "Rajesh Sharma",
+          mobile: "9898989898",
+          role: "MANDI OFFICER",
         };
       }
 
@@ -402,130 +604,165 @@ export default function FarmerBookingsPage() {
       return {
         name:
           user?.name ||
-          "Mandi Buyer",
+          "Rajesh Sharma",
 
         mobile:
           user?.mobile ||
-          "",
+          "9898989898",
 
         role:
           user?.role ||
-          "MANDI BUYER",
+          "MANDI OFFICER",
       };
-
     } catch {
       return {
-        name: "Mandi Buyer",
-        mobile: "",
-        role: "MANDI BUYER",
+        name: "Rajesh Sharma",
+        mobile: "9898989898",
+        role: "MANDI OFFICER",
       };
     }
   };
 
   /* =========================================================
-     GENERATE STALL + GATE
+     STALL / GATE
   ========================================================= */
 
-  const generateStallNumber =
-    () => {
-      const number =
-        Math.floor(
-          Math.random() * 12
-        ) + 1;
+  const generateStallNumber = () => {
+    const number =
+      Math.floor(
+        Math.random() * 12
+      ) + 1;
 
-      return `S-${String(
-        number
-      ).padStart(2, "0")}`;
-    };
+    return `S-${String(
+      number
+    ).padStart(2, "0")}`;
+  };
 
-  const generateGateNumber =
-    () => {
-      const number =
-        Math.floor(
-          Math.random() * 4
-        ) + 1;
+  const generateGateNumber = () => {
+    const number =
+      Math.floor(
+        Math.random() * 4
+      ) + 1;
 
-      return `G-${String(
-        number
-      ).padStart(2, "0")}`;
-    };
+    return `G-${String(
+      number
+    ).padStart(2, "0")}`;
+  };
 
   /* =========================================================
-     SAVE ACCEPTED BOOKING FOR FARMER TICKET
+     ACCEPT BOOKING
   ========================================================= */
 
-  const syncAcceptedBookingToLocalStorage =
-    (
-      booking: Booking
-    ) => {
-      try {
-        localStorage.setItem(
-          "krishiflow_booking",
-          JSON.stringify(
-            booking
-          )
-        );
+  const acceptBooking = async (
+    bookingId?: string
+  ) => {
+    if (!bookingId) return;
 
-        const notification = {
-          type:
-            "BOOKING_ACCEPTED",
+    const currentBooking =
+      bookings.find(
+        (booking) =>
+          booking.id === bookingId
+      );
 
-          token:
-            booking.token,
+    if (!currentBooking) return;
 
-          farmerName:
-            booking.farmerName,
+    const buyer =
+      getLoggedInBuyer();
 
-          farmerMobile:
-            booking.farmerMobile,
+    try {
+      setActionLoading(bookingId);
+      setError("");
 
-          crop:
-            booking.crop,
+      const stallNumber =
+        currentBooking.stallNumber ||
+        generateStallNumber();
 
-          quantity:
-            booking.quantity,
+      const gateNumber =
+        currentBooking.gateNumber ||
+        generateGateNumber();
 
-          unit:
-            booking.unit,
+      /* -----------------------------------------
+         DEMO BOOKING
+      ----------------------------------------- */
 
-          mandi:
-            booking.mandi ||
-            booking.center,
+      if (currentBooking.isDemo) {
+        const updatedBooking = {
+          ...currentBooking,
 
-          date:
-            booking.date,
+          status: "ACCEPTED" as const,
 
-          slot:
-            booking.slot,
+          buyerStatus:
+            "ACCEPTED" as const,
 
           buyerName:
-            booking.buyerName,
+            buyer.name,
 
           buyerMobile:
-            booking.buyerMobile,
+            buyer.mobile,
 
           buyerRole:
-            booking.buyerRole,
+            buyer.role,
 
-          stallNumber:
-            booking.stallNumber,
+          stallNumber,
 
-          gateNumber:
-            booking.gateNumber,
+          gateNumber,
 
-          status:
-            "ACCEPTED",
-
-          acceptedAt:
-            booking.buyerAcceptedAt ||
+          buyerAcceptedAt:
             new Date().toISOString(),
         };
 
+        setBookings(
+          (previous) =>
+            previous.map(
+              (booking) =>
+                booking.id ===
+                bookingId
+                  ? updatedBooking
+                  : booking
+            )
+        );
+
+        localStorage.setItem(
+          "krishiflow_booking",
+          JSON.stringify(
+            updatedBooking
+          )
+        );
+
         localStorage.setItem(
           "krishiflow_booking_notification",
-          JSON.stringify(
-            notification
-          )
+          JSON.stringify({
+            type: "BOOKING_ACCEPTED",
+            token:
+              updatedBooking.token,
+            farmerName:
+              updatedBooking.farmerName,
+            farmerMobile:
+              updatedBooking.farmerMobile,
+            crop:
+              updatedBooking.crop,
+            quantity:
+              updatedBooking.quantity,
+            unit:
+              updatedBooking.unit,
+            mandi:
+              updatedBooking.mandi,
+            date:
+              updatedBooking.date,
+            slot:
+              updatedBooking.slot,
+            buyerName:
+              updatedBooking.buyerName,
+            buyerMobile:
+              updatedBooking.buyerMobile,
+            buyerRole:
+              updatedBooking.buyerRole,
+            stallNumber,
+            gateNumber,
+            status: "ACCEPTED",
+            acceptedAt:
+              new Date().toISOString(),
+          })
         );
 
         window.dispatchEvent(
@@ -534,309 +771,119 @@ export default function FarmerBookingsPage() {
           )
         );
 
-      } catch (error) {
-        console.error(
-          "Local farmer ticket sync failed:",
-          error
-        );
+        return;
       }
-    };
 
-  /* =========================================================
-     ACCEPT BOOKING
-  ========================================================= */
+      /* -----------------------------------------
+         REAL BACKEND BOOKING
+      ----------------------------------------- */
 
-  const acceptBooking =
-    async (
-      bookingId?: string
-    ) => {
-      if (!bookingId) return;
-
-      const buyer =
-        getLoggedInBuyer();
-
-      const currentBooking =
-        bookings.find(
-          (booking) =>
-            booking.id ===
-            bookingId
-        );
-
-      if (!currentBooking) return;
-
-      try {
-        setActionLoading(
-          bookingId
-        );
-
-        setError("");
-
-        const stallNumber =
-          currentBooking.stallNumber ||
-          generateStallNumber();
-
-        const gateNumber =
-          currentBooking.gateNumber ||
-          generateGateNumber();
-
-        /* ---------------------------------------------------
-           SEND BUYER DETAILS TO BACKEND
-        --------------------------------------------------- */
-
-        const response =
-          await fetch(
-            `${API_URL}/api/buyer/bookings/${bookingId}/accept`,
-            {
-              method: "PATCH",
-
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-
-              body: JSON.stringify({
-                buyerName:
-                  buyer.name,
-
-                buyerMobile:
-                  buyer.mobile,
-
-                buyerRole:
-                  buyer.role,
-
-                stallNumber,
-
-                gateNumber,
-              }),
-            }
-          );
-
-        const data =
-          await response.json();
-
-        if (
-          !response.ok ||
-          !data.success
-        ) {
-          throw new Error(
-            data.message ||
-              "Unable to accept booking."
-          );
-        }
-
-        /* ---------------------------------------------------
-           USE DATABASE RESPONSE
-        --------------------------------------------------- */
-
-        const updatedBooking =
-          formatDatabaseBooking(
-            data.booking
-          );
-
-        const finalBooking: Booking =
+      const response =
+        await fetch(
+          `${API_URL}/api/buyer/bookings/${bookingId}/accept`,
           {
-            ...currentBooking,
+            method: "PATCH",
 
-            ...updatedBooking,
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
 
-            status:
-              "ACCEPTED",
+            body: JSON.stringify({
+              buyerName:
+                buyer.name,
 
-            buyerStatus:
-              "ACCEPTED",
+              buyerMobile:
+                buyer.mobile,
 
-            buyerName:
-              updatedBooking.buyerName ||
-              buyer.name,
+              buyerRole:
+                buyer.role,
 
-            buyerMobile:
-              updatedBooking.buyerMobile ||
-              buyer.mobile,
-
-            buyerRole:
-              updatedBooking.buyerRole ||
-              buyer.role,
-
-            stallNumber:
-              updatedBooking.stallNumber ||
               stallNumber,
 
-            gateNumber:
-              updatedBooking.gateNumber ||
               gateNumber,
-
-            buyerAcceptedAt:
-              updatedBooking.buyerAcceptedAt ||
-              new Date().toISOString(),
-          };
-
-        /* ---------------------------------------------------
-           SYNC FARMER TICKET
-        --------------------------------------------------- */
-
-        syncAcceptedBookingToLocalStorage(
-          finalBooking
+            }),
+          }
         );
 
-        /* ---------------------------------------------------
-           KEEP ACCEPTED BOOKING VISIBLE
-        --------------------------------------------------- */
+      const data =
+        await response.json();
 
-        setBookings(
-          (previous) =>
-            previous.map(
-              (booking) =>
-                booking.id ===
-                bookingId
-                  ? finalBooking
-                  : booking
-            )
-        );
-
-      } catch (err) {
-        console.error(
-          "Accept booking error:",
-          err
-        );
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to accept booking."
-        );
-
-      } finally {
-        setActionLoading(
-          null
+      if (
+        !response.ok ||
+        !data.success
+      ) {
+        throw new Error(
+          data.message ||
+            "Unable to accept booking."
         );
       }
-    };
+
+      const updatedBooking =
+        formatDatabaseBooking(
+          data.booking
+        );
+
+      setBookings(
+        (previous) =>
+          previous.map(
+            (booking) =>
+              booking.id ===
+              bookingId
+                ? updatedBooking
+                : booking
+          )
+      );
+    } catch (err) {
+      console.error(
+        "Accept booking error:",
+        err
+      );
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to accept booking."
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   /* =========================================================
      REJECT BOOKING
   ========================================================= */
 
-  const rejectBooking =
-    async (
-      bookingId?: string
-    ) => {
-      if (!bookingId) return;
+  const rejectBooking = async (
+    bookingId?: string
+  ) => {
+    if (!bookingId) return;
 
-      const currentBooking =
-        bookings.find(
-          (booking) =>
-            booking.id ===
-            bookingId
-        );
+    const currentBooking =
+      bookings.find(
+        (booking) =>
+          booking.id === bookingId
+      );
 
-      if (!currentBooking) return;
+    if (!currentBooking) return;
 
-      try {
-        setActionLoading(
-          bookingId
-        );
+    try {
+      setActionLoading(bookingId);
+      setError("");
 
-        setError("");
+      /* -----------------------------------------
+         DEMO BOOKING
+      ----------------------------------------- */
 
-        const response =
-          await fetch(
-            `${API_URL}/api/buyer/bookings/${bookingId}/decline`,
-            {
-              method: "PATCH",
+      if (currentBooking.isDemo) {
+        const updatedBooking = {
+          ...currentBooking,
 
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-            }
-          );
+          status: "DECLINED" as const,
 
-        const data =
-          await response.json();
-
-        if (
-          !response.ok ||
-          !data.success
-        ) {
-          throw new Error(
-            data.message ||
-              "Unable to decline booking."
-          );
-        }
-
-        const updatedBooking =
-          formatDatabaseBooking(
-            data.booking
-          );
-
-        const finalBooking: Booking =
-          {
-            ...currentBooking,
-
-            ...updatedBooking,
-
-            status:
-              "DECLINED",
-
-            buyerStatus:
-              "DECLINED",
-          };
-
-        /* ---------------------------------------------------
-           FARMER NOTIFICATION
-        --------------------------------------------------- */
-
-        try {
-          localStorage.setItem(
-            "krishiflow_booking",
-            JSON.stringify(
-              finalBooking
-            )
-          );
-
-          localStorage.setItem(
-            "krishiflow_booking_notification",
-            JSON.stringify({
-              type:
-                "BOOKING_DECLINED",
-
-              token:
-                finalBooking.token,
-
-              farmerName:
-                finalBooking.farmerName,
-
-              crop:
-                finalBooking.crop,
-
-              mandi:
-                finalBooking.mandi ||
-                finalBooking.center,
-
-              status:
-                "DECLINED",
-
-              declinedAt:
-                new Date().toISOString(),
-            })
-          );
-
-          window.dispatchEvent(
-            new Event(
-              "krishiflow-booking-updated"
-            )
-          );
-
-        } catch (storageError) {
-          console.error(
-            "Notification sync failed:",
-            storageError
-          );
-        }
-
-        /* ---------------------------------------------------
-           KEEP DECLINED BOOKING VISIBLE
-        --------------------------------------------------- */
+          buyerStatus:
+            "DECLINED" as const,
+        };
 
         setBookings(
           (previous) =>
@@ -844,39 +891,122 @@ export default function FarmerBookingsPage() {
               (booking) =>
                 booking.id ===
                 bookingId
-                  ? finalBooking
+                  ? updatedBooking
                   : booking
             )
         );
 
-      } catch (err) {
-        console.error(
-          "Decline booking error:",
-          err
+        localStorage.setItem(
+          "krishiflow_booking",
+          JSON.stringify(
+            updatedBooking
+          )
         );
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to decline booking."
+        localStorage.setItem(
+          "krishiflow_booking_notification",
+          JSON.stringify({
+            type: "BOOKING_DECLINED",
+
+            token:
+              updatedBooking.token,
+
+            farmerName:
+              updatedBooking.farmerName,
+
+            crop:
+              updatedBooking.crop,
+
+            mandi:
+              updatedBooking.mandi,
+
+            status: "DECLINED",
+
+            declinedAt:
+              new Date().toISOString(),
+          })
         );
 
-      } finally {
-        setActionLoading(
-          null
+        window.dispatchEvent(
+          new Event(
+            "krishiflow-booking-updated"
+          )
+        );
+
+        return;
+      }
+
+      /* -----------------------------------------
+         REAL BACKEND BOOKING
+      ----------------------------------------- */
+
+      const response =
+        await fetch(
+          `${API_URL}/api/buyer/bookings/${bookingId}/decline`,
+          {
+            method: "PATCH",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (
+        !response.ok ||
+        !data.success
+      ) {
+        throw new Error(
+          data.message ||
+            "Unable to decline booking."
         );
       }
-    };
+
+      const updatedBooking =
+        formatDatabaseBooking(
+          data.booking
+        );
+
+      setBookings(
+        (previous) =>
+          previous.map(
+            (booking) =>
+              booking.id ===
+              bookingId
+                ? updatedBooking
+                : booking
+          )
+      );
+    } catch (err) {
+      console.error(
+        "Decline booking error:",
+        err
+      );
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to decline booking."
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   /* =========================================================
-     DATE FORMAT
+     DATE
   ========================================================= */
 
   const formatDate = (
     date?: string
   ) => {
-    if (!date)
-      return "Not available";
+    if (!date) {
+      return "20 September 2026";
+    }
 
     const parsed =
       new Date(date);
@@ -906,17 +1036,13 @@ export default function FarmerBookingsPage() {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F5F7F3]">
-
         <div className="text-center">
-
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#DDE5DC] border-t-[#176B45]" />
 
           <p className="mt-4 text-sm font-semibold text-gray-600">
             Loading farmer bookings...
           </p>
-
         </div>
-
       </main>
     );
   }
@@ -931,20 +1057,17 @@ export default function FarmerBookingsPage() {
       {/* HEADER */}
 
       <header className="sticky top-0 z-50 border-b border-[#DDE5DC] bg-white/95 backdrop-blur">
-
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
 
           <Link
             href="/buyer"
             className="flex items-center gap-3"
           >
-
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#176B45] text-white">
               <Sprout size={24} />
             </div>
 
             <div>
-
               <h1 className="text-lg font-black sm:text-xl">
                 Krishi
                 <span className="text-[#C58A18]">
@@ -955,27 +1078,36 @@ export default function FarmerBookingsPage() {
               <p className="hidden text-[9px] font-bold uppercase tracking-[0.18em] text-gray-400 sm:block">
                 Mandi Officer Portal
               </p>
-
             </div>
-
           </Link>
 
-          <Link
-            href="/buyer"
-            className="flex items-center gap-2 rounded-xl border border-[#DDE5DC] px-4 py-2.5 text-sm font-bold hover:bg-[#F5F7F3]"
-          >
-            <ArrowLeft size={17} />
-            Dashboard
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={loadBookings}
+              className="flex items-center gap-2 rounded-xl border border-[#DDE5DC] px-3 py-2.5 text-sm font-bold transition hover:bg-[#F5F7F3]"
+              title="Refresh bookings"
+            >
+              <RefreshCw size={16} />
+              <span className="hidden sm:inline">
+                Refresh
+              </span>
+            </button>
 
+            <Link
+              href="/buyer"
+              className="flex items-center gap-2 rounded-xl border border-[#DDE5DC] px-4 py-2.5 text-sm font-bold hover:bg-[#F5F7F3]"
+            >
+              <ArrowLeft size={17} />
+              Dashboard
+            </Link>
+          </div>
         </div>
-
       </header>
 
       {/* HERO */}
 
       <section className="bg-[#176B45]">
-
         <div className="mx-auto max-w-7xl px-4 py-9 sm:px-6 lg:px-8">
 
           <Link
@@ -987,41 +1119,60 @@ export default function FarmerBookingsPage() {
           </Link>
 
           <div className="mt-7">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">
+                Procurement Management
+              </p>
 
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">
-              Procurement Management
-            </p>
+              {isDemoMode && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#173B2A]">
+                  <Database size={12} />
+                  Demo Data
+                </span>
+              )}
+            </div>
 
             <h2 className="mt-2 text-3xl font-black text-white sm:text-4xl">
               Farmer Bookings
             </h2>
 
             <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-              Review farmer crop bookings and accept or reject
-              procurement requests for your mandi.
+              Review farmer crop bookings, verify procurement
+              requests and manage mandi arrivals from one place.
             </p>
-
           </div>
-
         </div>
-
       </section>
 
       {/* MAIN */}
 
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
 
-        {/* ERROR */}
+        {/* DEMO NOTICE */}
 
-        {error && (
-          <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-700">
-            {error}
+        {isDemoMode && (
+          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+            <Database
+              size={19}
+              className="mt-0.5 shrink-0 text-amber-700"
+            />
+
+            <div>
+              <p className="text-sm font-black text-amber-800">
+                Prototype demonstration mode
+              </p>
+
+              <p className="mt-1 text-xs leading-5 text-amber-700">
+                Sample farmer bookings are displayed because
+                live booking data is currently unavailable.
+              </p>
+            </div>
           </div>
         )}
 
         {/* STATS */}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-4">
 
           <MiniStat
             icon={<Ticket size={20} />}
@@ -1055,77 +1206,47 @@ export default function FarmerBookingsPage() {
             )}
           />
 
+          <MiniStat
+            icon={<IndianRupee size={20} />}
+            title="Estimated Value"
+            value={`₹${bookings
+              .reduce(
+                (total, booking) =>
+                  total +
+                  (booking.estimatedValue ||
+                    0),
+                0
+              )
+              .toLocaleString("en-IN")}`}
+          />
+
         </div>
 
         {/* BOOKINGS */}
 
-        <div className="mt-7">
+        <div className="mt-7 space-y-5">
 
-          {bookings.length === 0 ? (
-
-            <div className="rounded-3xl border border-[#DDE5DC] bg-white px-5 py-16 text-center shadow-sm">
-
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E5F1E9] text-[#176B45]">
-                <Ticket size={30} />
-              </div>
-
-              <h3 className="mt-5 text-xl font-black">
-                No farmer bookings
-              </h3>
-
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">
-                When a farmer books a procurement slot,
-                their booking will appear here.
-              </p>
-
-              <Link
-                href="/buyer"
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#176B45] px-5 py-3 text-sm font-bold text-white hover:bg-[#125638]"
-              >
-                Back to Dashboard
-              </Link>
-
-            </div>
-
-          ) : (
-
-            <div className="space-y-5">
-
-              {bookings.map(
-                (booking) => (
-
-                  <BookingCard
-                    key={
-                      booking.id
-                    }
-                    booking={
-                      booking
-                    }
-                    formatDate={
-                      formatDate
-                    }
-                    onAccept={
-                      acceptBooking
-                    }
-                    onReject={
-                      rejectBooking
-                    }
-                    actionLoading={
-                      actionLoading
-                    }
-                  />
-
-                )
-              )}
-
-            </div>
-
+          {bookings.map(
+            (booking) => (
+              <BookingCard
+                key={booking.id}
+                booking={booking}
+                formatDate={formatDate}
+                onAccept={
+                  acceptBooking
+                }
+                onReject={
+                  rejectBooking
+                }
+                actionLoading={
+                  actionLoading
+                }
+              />
+            )
           )}
 
         </div>
-
       </section>
-
     </main>
   );
 }
@@ -1142,15 +1263,19 @@ function BookingCard({
   actionLoading,
 }: {
   booking: Booking;
+
   formatDate: (
     date?: string
   ) => string;
+
   onAccept: (
     id?: string
   ) => void;
+
   onReject: (
     id?: string
   ) => void;
+
   actionLoading: string | null;
 }) {
   const status =
@@ -1162,7 +1287,7 @@ function BookingCard({
     actionLoading;
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-[#DDE5DC] bg-white shadow-sm">
+    <div className="overflow-hidden rounded-3xl border border-[#DDE5DC] bg-white shadow-sm transition hover:shadow-md">
 
       {/* CARD HEADER */}
 
@@ -1175,10 +1300,17 @@ function BookingCard({
           </div>
 
           <div>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                Farmer
+              </p>
 
-            <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
-              Farmer
-            </p>
+              {booking.isDemo && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black uppercase text-amber-700">
+                  Demo
+                </span>
+              )}
+            </div>
 
             <h3 className="mt-1 text-lg font-black">
               {booking.farmerName}
@@ -1188,15 +1320,12 @@ function BookingCard({
               <Phone size={13} />
               {booking.farmerMobile}
             </div>
-
           </div>
-
         </div>
 
         <StatusBadge
           status={status}
         />
-
       </div>
 
       {/* BODY */}
@@ -1204,7 +1333,6 @@ function BookingCard({
       <div className="grid gap-6 px-5 py-6 sm:px-7 lg:grid-cols-[1fr_280px]">
 
         <div>
-
           <p className="text-xs font-bold uppercase tracking-wider text-[#C58A18]">
             Crop Procurement Request
           </p>
@@ -1217,8 +1345,7 @@ function BookingCard({
               }
               label="Crop"
               value={
-                booking.crop ||
-                "Not available"
+                booking.crop
               }
             />
 
@@ -1227,14 +1354,9 @@ function BookingCard({
                 <Sprout size={18} />
               }
               label="Quantity"
-              value={
-                booking.quantity
-                  ? `${booking.quantity} ${
-                      booking.unit ||
-                      "Quintal"
-                    }`
-                  : "Not available"
-              }
+              value={`${booking.quantity} ${
+                booking.unit
+              }`}
             />
 
             <Info
@@ -1244,8 +1366,7 @@ function BookingCard({
               label="Mandi"
               value={
                 booking.center ||
-                booking.mandi ||
-                "Not available"
+                booking.mandi
               }
             />
 
@@ -1253,11 +1374,8 @@ function BookingCard({
               icon={
                 <MapPin size={18} />
               }
-              label="State"
-              value={
-                booking.state ||
-                "Not available"
-              }
+              label="Location"
+              value={`${booking.city}, ${booking.state}`}
             />
 
             <Info
@@ -1276,11 +1394,29 @@ function BookingCard({
               }
               label="Time Slot"
               value={
-                booking.slot ||
-                "Not available"
+                booking.slot
               }
             />
 
+            <Info
+              icon={
+                <IndianRupee size={18} />
+              }
+              label="Mandi Price"
+              value={`₹${booking.mandiPrice.toLocaleString(
+                "en-IN"
+              )} / ${booking.unit}`}
+            />
+
+            <Info
+              icon={
+                <IndianRupee size={18} />
+              }
+              label="Estimated Value"
+              value={`₹${booking.estimatedValue.toLocaleString(
+                "en-IN"
+              )}`}
+            />
           </div>
 
           {/* ACCEPTED ALLOCATION */}
@@ -1293,7 +1429,7 @@ function BookingCard({
                 label="Buyer"
                 value={
                   booking.buyerName ||
-                  "Mandi Buyer"
+                  "Rajesh Sharma"
                 }
               />
 
@@ -1315,7 +1451,6 @@ function BookingCard({
 
             </div>
           )}
-
         </div>
 
         {/* TOKEN */}
@@ -1327,15 +1462,23 @@ function BookingCard({
           </p>
 
           <p className="mt-2 break-all text-2xl font-black tracking-wider text-[#176B45]">
-            {booking.token ||
-              "N/A"}
+            {booking.token}
           </p>
 
-          <p className="mt-2 text-xs leading-5 text-gray-500">
-            Use this token to verify the farmer's
-            procurement booking.
-          </p>
+          <div className="mt-5 border-t border-[#DDE5DC] pt-4">
+            <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">
+              Confirmation Code
+            </p>
 
+            <p className="mt-1 text-lg font-black text-[#173B2A]">
+              {booking.confirmationCode}
+            </p>
+          </div>
+
+          <p className="mt-4 text-xs leading-5 text-gray-500">
+            Use this digital token to verify the farmer's
+            procurement booking at the mandi.
+          </p>
         </div>
 
       </div>
@@ -1344,7 +1487,6 @@ function BookingCard({
 
       {status ===
         "PENDING" && (
-
         <div className="flex flex-col gap-3 border-t border-[#E7ECE7] bg-[#FAFCFA] px-5 py-5 sm:flex-row sm:justify-end sm:px-7">
 
           <button
@@ -1386,14 +1528,12 @@ function BookingCard({
           </button>
 
         </div>
-
       )}
 
       {/* ACCEPTED */}
 
       {status ===
         "ACCEPTED" && (
-
         <div className="border-t border-green-100 bg-green-50 px-5 py-4 sm:px-7">
 
           <div className="flex flex-col gap-2 text-sm font-bold text-green-700 sm:flex-row sm:items-center sm:justify-between">
@@ -1403,7 +1543,7 @@ function BookingCard({
                 size={19}
               />
 
-              Booking accepted.
+              Booking accepted and allocated.
             </div>
 
             <div className="text-xs font-semibold text-green-700">
@@ -1416,9 +1556,7 @@ function BookingCard({
             </div>
 
           </div>
-
         </div>
-
       )}
 
       {/* REJECTED */}
@@ -1427,20 +1565,15 @@ function BookingCard({
         "REJECTED" ||
         status ===
           "DECLINED") && (
-
         <div className="border-t border-red-100 bg-red-50 px-5 py-4 sm:px-7">
 
           <div className="flex items-center gap-2 text-sm font-bold text-red-700">
-
             <XCircle size={19} />
 
-            Booking rejected by the
-            mandi officer.
-
+            Booking rejected by the mandi officer.
           </div>
 
         </div>
-
       )}
 
     </div>
@@ -1460,7 +1593,6 @@ function Allocation({
 }) {
   return (
     <div>
-
       <p className="text-[9px] font-black uppercase tracking-wider text-green-600">
         {label}
       </p>
@@ -1468,7 +1600,6 @@ function Allocation({
       <p className="mt-1 truncate text-sm font-black text-[#173B2A]">
         {value}
       </p>
-
     </div>
   );
 }
@@ -1494,7 +1625,6 @@ function Info({
       </div>
 
       <div className="min-w-0">
-
         <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
           {label}
         </p>
@@ -1502,7 +1632,6 @@ function Info({
         <p className="mt-1 break-words text-sm font-black text-[#173B2A]">
           {value}
         </p>
-
       </div>
 
     </div>
@@ -1575,19 +1704,16 @@ function MiniStat({
         </div>
 
         <div>
-
           <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
             {title}
           </p>
 
-          <p className="mt-1 text-2xl font-black">
+          <p className="mt-1 text-xl font-black sm:text-2xl">
             {value}
           </p>
-
         </div>
 
       </div>
-
     </div>
   );
 }
