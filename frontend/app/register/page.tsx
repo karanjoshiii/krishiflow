@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,11 +12,15 @@ import {
   Landmark,
   LockKeyhole,
   Mail,
+  MapPin,
   Phone,
   ShieldCheck,
   Sprout,
   UserRound,
   Users,
+  BadgeCheck,
+  Building2,
+  RotateCcw,
 } from "lucide-react";
 
 const API_URL =
@@ -24,105 +29,285 @@ const API_URL =
 
 type Role = "FARMER" | "BUYER" | "GOVT_OFFICER";
 
+type RegistrationStep = "DETAILS" | "OTP";
+
 export default function RegisterPage() {
   const [role, setRole] = useState<Role>("FARMER");
 
+  const [step, setStep] =
+    useState<RegistrationStep>("DETAILS");
+
+  // Basic details
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // Farmer details
+  const [state, setState] = useState("");
+  const [district, setDistrict] = useState("");
+  const [village, setVillage] = useState("");
+  const [farmerId, setFarmerId] = useState("");
+
+  // Buyer details
+  const [mandiName, setMandiName] = useState("");
+  const [mandiLocation, setMandiLocation] = useState("");
+  const [employeeId, setEmployeeId] = useState("");
+
+  // Government details
+  const [department, setDepartment] = useState("");
+  const [designation, setDesignation] = useState("");
+
+  // Password
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] =
+    useState("");
+
+  // OTP
+  const [otp, setOtp] = useState("");
+  const [registrationId, setRegistrationId] =
+    useState("");
+
+  // Development only
+  const [developmentOtp, setDevelopmentOtp] =
+    useState("");
+
+  const [showPassword, setShowPassword] =
+    useState(false);
+
+  const [showConfirmPassword, setShowConfirmPassword] =
+    useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  async function handleRegister(event: FormEvent<HTMLFormElement>) {
+  /*
+  ========================================================
+  CHANGE ROLE
+  ========================================================
+  */
+
+  function changeRole(newRole: Role) {
+    setRole(newRole);
+    setError("");
+    setSuccess("");
+  }
+
+  /*
+  ========================================================
+  VALIDATE REGISTRATION
+  ========================================================
+  */
+
+  function validateDetails() {
+    if (!name.trim()) {
+      return "Please enter your full name.";
+    }
+
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      return "Please enter a valid 10-digit Indian mobile number.";
+    }
+
+    if (
+      email.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        email.trim()
+      )
+    ) {
+      return "Please enter a valid email address.";
+    }
+
+    if (password.length < 6) {
+      return "Password must contain at least 6 characters.";
+    }
+
+    if (password !== confirmPassword) {
+      return "Passwords do not match.";
+    }
+
+    /*
+    --------------------------------------------------------
+    FARMER
+    --------------------------------------------------------
+    */
+
+    if (role === "FARMER") {
+      if (!state.trim()) {
+        return "Please enter your state.";
+      }
+
+      if (!district.trim()) {
+        return "Please enter your district.";
+      }
+
+      if (!village.trim()) {
+        return "Please enter your village.";
+      }
+
+      if (!farmerId.trim()) {
+        return "Please enter your Farmer ID.";
+      }
+    }
+
+    /*
+    --------------------------------------------------------
+    BUYER
+    --------------------------------------------------------
+    */
+
+    if (role === "BUYER") {
+      if (!mandiName.trim()) {
+        return "Please enter the mandi name.";
+      }
+
+      if (!mandiLocation.trim()) {
+        return "Please enter the mandi location.";
+      }
+
+      if (!employeeId.trim()) {
+        return "Please enter your Employee / Officer ID.";
+      }
+    }
+
+    /*
+    --------------------------------------------------------
+    GOVERNMENT OFFICER
+    --------------------------------------------------------
+    */
+
+    if (role === "GOVT_OFFICER") {
+      if (!department.trim()) {
+        return "Please enter your department.";
+      }
+
+      if (!designation.trim()) {
+        return "Please enter your designation.";
+      }
+
+      if (!employeeId.trim()) {
+        return "Please enter your Employee / Officer ID.";
+      }
+    }
+
+    return "";
+  }
+
+  /*
+  ========================================================
+  START REGISTRATION
+  ========================================================
+  */
+
+  async function handleRegister(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
-    // -----------------------------
-    // BASIC VALIDATION
-    // -----------------------------
+    const validationError =
+      validateDetails();
 
-    if (!name.trim()) {
-      setError("Please enter your full name.");
-      return;
-    }
-
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
-      setError("Please enter a valid 10-digit Indian mobile number.");
-      return;
-    }
-
-    if (
-      email.trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-
-    if (password.length < 6) {
-      setError("Password must contain at least 6 characters.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
     try {
       setLoading(true);
 
-      console.log("Krishiflow API:", API_URL);
-      console.log("Registration role:", role);
+      const response = await fetch(
+        `${API_URL}/api/auth/register`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: name.trim(),
+            mobile: mobile.trim(),
+            email: email.trim() || undefined,
+            password,
+            role,
 
-      // -----------------------------
-      // REGISTER USER
-      // -----------------------------
+            // Farmer
+            state:
+              role === "FARMER"
+                ? state.trim()
+                : undefined,
 
-      const response = await fetch(`${API_URL}/api/auth/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: name.trim(),
-          mobile: mobile.trim(),
-          email: email.trim() || undefined,
-          password,
-          role,
-        }),
-      });
+            district:
+              role === "FARMER"
+                ? district.trim()
+                : undefined,
 
-      // -----------------------------
-      // READ RESPONSE SAFELY
-      // -----------------------------
+            village:
+              role === "FARMER"
+                ? village.trim()
+                : undefined,
 
-      const contentType = response.headers.get("content-type") || "";
+            farmerId:
+              role === "FARMER"
+                ? farmerId.trim()
+                : undefined,
+
+            // Buyer
+            mandiName:
+              role === "BUYER"
+                ? mandiName.trim()
+                : undefined,
+
+            mandiLocation:
+              role === "BUYER"
+                ? mandiLocation.trim()
+                : undefined,
+
+            employeeId:
+              role === "BUYER" ||
+              role === "GOVT_OFFICER"
+                ? employeeId.trim()
+                : undefined,
+
+            // Government
+            department:
+              role === "GOVT_OFFICER"
+                ? department.trim()
+                : undefined,
+
+            designation:
+              role === "GOVT_OFFICER"
+                ? designation.trim()
+                : undefined,
+          }),
+        }
+      );
+
+      const contentType =
+        response.headers.get(
+          "content-type"
+        ) || "";
 
       let data: any = {};
 
-      if (contentType.includes("application/json")) {
+      if (
+        contentType.includes(
+          "application/json"
+        )
+      ) {
         data = await response.json();
       } else {
-        const text = await response.text();
+        const text =
+          await response.text();
 
         data = {
-          message: text || "Unexpected server response.",
+          message:
+            text ||
+            "Unexpected server response.",
         };
       }
-
-      // -----------------------------
-      // BACKEND ERROR
-      // -----------------------------
 
       if (!response.ok) {
         throw new Error(
@@ -132,32 +317,51 @@ export default function RegisterPage() {
         );
       }
 
-      // -----------------------------
-      // SUCCESS
-      // -----------------------------
+      /*
+      ------------------------------------------------------
+      SAVE REGISTRATION SESSION
+      ------------------------------------------------------
+      */
 
-      setSuccess(
-        "Registration successful! Redirecting you to login..."
+      setRegistrationId(
+        data.registrationId || ""
       );
 
-      setPassword("");
-      setConfirmPassword("");
+      /*
+      Development OTP is returned by the backend
+      only while NODE_ENV is not production.
+      */
 
-      setTimeout(() => {
-        window.location.href = "/login";
-      }, 1500);
-    } catch (error) {
-      console.error("Krishiflow registration error:", error);
-
-      if (error instanceof TypeError) {
-        setError(
-          "Unable to connect to Krishiflow server. Please check your internet connection or try again."
+      if (data.developmentOtp) {
+        setDevelopmentOtp(
+          String(data.developmentOtp)
         );
-      } else if (error instanceof Error) {
+      }
+
+      setStep("OTP");
+
+      setSuccess(
+        `OTP verification required for ${mobile}.`
+      );
+    } catch (error) {
+      console.error(
+        "Krishiflow registration error:",
+        error
+      );
+
+      if (
+        error instanceof TypeError
+      ) {
+        setError(
+          "Unable to connect to Krishiflow server. Please check your internet connection."
+        );
+      } else if (
+        error instanceof Error
+      ) {
         setError(error.message);
       } else {
         setError(
-          "Something went wrong while creating your account. Please try again."
+          "Something went wrong while starting registration."
         );
       }
     } finally {
@@ -165,21 +369,220 @@ export default function RegisterPage() {
     }
   }
 
+  /*
+  ========================================================
+  VERIFY OTP
+  ========================================================
+  */
+
+  async function handleVerifyOTP(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    if (!registrationId) {
+      setError(
+        "Registration session is missing. Please start again."
+      );
+      return;
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
+      setError(
+        "Please enter the 6-digit OTP."
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await fetch(
+        `${API_URL}/api/auth/verify-registration`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            registrationId,
+            otp,
+          }),
+        }
+      );
+
+      const contentType =
+        response.headers.get(
+          "content-type"
+        ) || "";
+
+      let data: any = {};
+
+      if (
+        contentType.includes(
+          "application/json"
+        )
+      ) {
+        data = await response.json();
+      } else {
+        const text =
+          await response.text();
+
+        data = {
+          message:
+            text ||
+            "Unexpected server response.",
+        };
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message ||
+            "OTP verification failed."
+        );
+      }
+
+      setSuccess(
+        "Mobile number verified! Your Krishiflow account has been created."
+      );
+
+      setOtp("");
+      setPassword("");
+      setConfirmPassword("");
+
+      setTimeout(() => {
+        window.location.href =
+          "/login";
+      }, 1800);
+    } catch (error) {
+      console.error(
+        "OTP verification error:",
+        error
+      );
+
+      if (
+        error instanceof TypeError
+      ) {
+        setError(
+          "Unable to connect to Krishiflow server."
+        );
+      } else if (
+        error instanceof Error
+      ) {
+        setError(error.message);
+      } else {
+        setError(
+          "Unable to verify OTP. Please try again."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /*
+  ========================================================
+  RESEND OTP
+  ========================================================
+  */
+
+  async function handleResendOTP() {
+    if (!registrationId) {
+      setError(
+        "Registration session is missing."
+      );
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+
+    try {
+      setResending(true);
+
+      const response = await fetch(
+        `${API_URL}/api/auth/resend-registration-otp`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            registrationId,
+          }),
+        }
+      );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message ||
+            "Unable to resend OTP."
+        );
+      }
+
+      if (data.developmentOtp) {
+        setDevelopmentOtp(
+          String(data.developmentOtp)
+        );
+      }
+
+      setSuccess(
+        "A new OTP has been generated."
+      );
+    } catch (error) {
+      console.error(
+        "Resend OTP error:",
+        error
+      );
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to resend OTP."
+      );
+    } finally {
+      setResending(false);
+    }
+  }
+
+  /*
+  ========================================================
+  BACK TO DETAILS
+  ========================================================
+  */
+
+  function backToDetails() {
+    setStep("DETAILS");
+    setOtp("");
+    setDevelopmentOtp("");
+    setError("");
+    setSuccess("");
+  }
+
   return (
     <main className="min-h-screen bg-[#f7faf5]">
       <div className="grid min-h-screen lg:grid-cols-[0.85fr_1.15fr]">
-        {/* =====================================================
+
+        {/* =================================================
             LEFT BRAND PANEL
-        ===================================================== */}
+        ================================================= */}
 
         <section className="relative hidden overflow-hidden bg-emerald-950 lg:block">
-          {/* Decorative circles */}
+
           <div className="absolute -left-40 -top-40 h-[550px] w-[550px] rounded-full bg-emerald-700/30 blur-3xl" />
 
           <div className="absolute -bottom-48 -right-48 h-[600px] w-[600px] rounded-full bg-amber-500/10 blur-3xl" />
 
           <div className="relative flex min-h-screen flex-col justify-between p-12 xl:p-16">
+
             {/* LOGO */}
+
             <Link
               href="/"
               className="flex w-fit items-center gap-3"
@@ -190,7 +593,10 @@ export default function RegisterPage() {
 
               <div>
                 <h1 className="text-xl font-black text-white">
-                  Krishi<span className="text-amber-400">flow</span>
+                  Krishi
+                  <span className="text-amber-400">
+                    flow
+                  </span>
                 </h1>
 
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300/60">
@@ -200,47 +606,53 @@ export default function RegisterPage() {
             </Link>
 
             {/* CONTENT */}
+
             <div className="max-w-xl">
+
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-700/50 bg-emerald-900/50 px-4 py-2 text-xs font-bold text-emerald-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                Join the digital mandi ecosystem
+                Verified digital mandi ecosystem
               </div>
 
               <h2 className="text-5xl font-black leading-[1.04] tracking-tight text-white xl:text-6xl">
-                Your crops.
+                Trusted access.
                 <br />
-                Your time.
+                Verified users.
                 <br />
                 <span className="text-emerald-400">
-                  Your choice.
+                  Faster mandi.
                 </span>
               </h2>
 
               <p className="mt-7 max-w-lg text-base leading-7 text-emerald-100/60">
-                Create your Krishiflow account and get a simpler way
-                to manage agricultural procurement, mandi visits and
-                government services.
+                Create your Krishiflow account with
+                role-specific information and mobile
+                verification for a safer agricultural
+                procurement experience.
               </p>
 
               {/* BENEFITS */}
+
               <div className="mt-10 space-y-4">
+
                 <Benefit
-                  icon={<CalendarIcon />}
-                  title="Plan before you visit"
-                  text="Choose your procurement slot digitally."
+                  icon={<BadgeCheck size={19} />}
+                  title="Verified mobile access"
+                  text="Your account is created only after mobile OTP verification."
                 />
 
                 <Benefit
                   icon={<ShieldCheck size={19} />}
-                  title="Transparent process"
-                  text="Keep your booking and procurement information organized."
+                  title="Role-based registration"
+                  text="Farmers, mandi buyers and government officers provide relevant details."
                 />
 
                 <Benefit
                   icon={<Landmark size={19} />}
-                  title="Connected services"
-                  text="Discover useful government schemes in one place."
+                  title="Controlled access"
+                  text="Buyer and government accounts can follow additional approval procedures."
                 />
+
               </div>
             </div>
 
@@ -250,14 +662,18 @@ export default function RegisterPage() {
           </div>
         </section>
 
-        {/* =====================================================
+        {/* =================================================
             RIGHT REGISTER PANEL
-        ===================================================== */}
+        ================================================= */}
 
         <section className="flex min-h-screen items-center justify-center px-5 py-8 sm:px-8">
+
           <div className="w-full max-w-xl">
+
             {/* MOBILE LOGO */}
+
             <div className="mb-8 lg:hidden">
+
               <Link
                 href="/"
                 className="flex items-center gap-3"
@@ -268,7 +684,10 @@ export default function RegisterPage() {
 
                 <div>
                   <h1 className="text-xl font-black text-emerald-950">
-                    Krishi<span className="text-amber-600">flow</span>
+                    Krishi
+                    <span className="text-amber-600">
+                      flow
+                    </span>
                   </h1>
 
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
@@ -279,6 +698,7 @@ export default function RegisterPage() {
             </div>
 
             {/* BACK */}
+
             <Link
               href="/"
               className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-700"
@@ -288,244 +708,765 @@ export default function RegisterPage() {
             </Link>
 
             {/* HEADING */}
+
             <div>
+
               <p className="text-sm font-black uppercase tracking-[0.2em] text-amber-600">
-                Get started
+                {step === "DETAILS"
+                  ? "Get started"
+                  : "Verify your account"}
               </p>
 
               <h2 className="mt-2 text-4xl font-black tracking-tight text-emerald-950">
-                Create your account
+                {step === "DETAILS"
+                  ? "Create your account"
+                  : "Verify your mobile"}
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Choose your role and create your Krishiflow account.
+                {step === "DETAILS"
+                  ? "Choose your role and provide the information required for registration."
+                  : `Enter the 6-digit OTP sent to your mobile number ending in ${mobile.slice(-4)}.`}
               </p>
+
             </div>
 
-            {/* REGISTER CARD */}
+            {/* =================================================
+                REGISTER CARD
+            ================================================= */}
+
             <div className="mt-7 rounded-[1.7rem] border border-slate-200 bg-white p-5 shadow-xl shadow-emerald-950/5 sm:p-7">
-              <form
-                onSubmit={handleRegister}
-                className="space-y-5"
-              >
-                {/* =================================================
-                    ROLE SELECTOR
-                ================================================= */}
 
-                <div>
-                  <label className="mb-3 block text-sm font-bold text-slate-700">
-                    I am registering as
-                  </label>
+              {step === "DETAILS" ? (
 
-                  <div className="grid grid-cols-3 gap-2">
-                    <RoleButton
-                      active={role === "FARMER"}
-                      icon={<Sprout size={20} />}
-                      title="Farmer"
-                      onClick={() => setRole("FARMER")}
-                    />
-
-                    <RoleButton
-                      active={role === "BUYER"}
-                      icon={<Users size={20} />}
-                      title="Mandi Officer"
-                      onClick={() => setRole("BUYER")}
-                    />
-
-                    <RoleButton
-                      active={role === "GOVT_OFFICER"}
-                      icon={<Landmark size={20} />}
-                      title="Govt. Officer"
-                      onClick={() => setRole("GOVT_OFFICER")}
-                    />
-                  </div>
-                </div>
-
-                {/* NAME */}
-                <InputField
-                  label="Full name"
-                  icon={<UserRound size={18} />}
-                  type="text"
-                  placeholder="Enter your full name"
-                  value={name}
-                  onChange={(value) => {
-                    setName(value);
-                    setError("");
-                  }}
-                />
-
-                {/* MOBILE */}
-                <InputField
-                  label="Mobile number"
-                  icon={<Phone size={18} />}
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="Enter 10-digit mobile number"
-                  value={mobile}
-                  onChange={(value) => {
-                    setMobile(
-                      value.replace(/\D/g, "").slice(0, 10)
-                    );
-                    setError("");
-                  }}
-                />
-
-                {/* EMAIL */}
-                <InputField
-                  label={
-                    <>
-                      Email address{" "}
-                      <span className="font-normal text-slate-400">
-                        (optional)
-                      </span>
-                    </>
-                  }
-                  icon={<Mail size={18} />}
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(value) => {
-                    setEmail(value);
-                    setError("");
-                  }}
-                />
-
-                {/* PASSWORD */}
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Password
-                  </label>
-
-                  <div className="relative">
-                    <LockKeyhole
-                      size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-
-                    <input
-                      type={
-                        showPassword
-                          ? "text"
-                          : "password"
-                      }
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        setError("");
-                      }}
-                      placeholder="Create a password"
-                      className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-12 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowPassword(!showPassword)
-                      }
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-700"
-                    >
-                      {showPassword ? (
-                        <EyeOff size={18} />
-                      ) : (
-                        <Eye size={18} />
-                      )}
-                    </button>
-                  </div>
-
-                  <p className="mt-2 text-xs text-slate-400">
-                    Use at least 6 characters.
-                  </p>
-                </div>
-
-                {/* CONFIRM PASSWORD */}
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Confirm password
-                  </label>
-
-                  <div className="relative">
-                    <LockKeyhole
-                      size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-
-                    <input
-                      type={
-                        showConfirmPassword
-                          ? "text"
-                          : "password"
-                      }
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        setError("");
-                      }}
-                      placeholder="Re-enter your password"
-                      className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-12 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowConfirmPassword(
-                          !showConfirmPassword
-                        )
-                      }
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-700"
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff size={18} />
-                      ) : (
-                        <Eye size={18} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* ERROR */}
-                {error && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-5 text-red-700">
-                    {error}
-                  </div>
-                )}
-
-                {/* SUCCESS */}
-                {success && (
-                  <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-5 text-emerald-700">
-                    <Check
-                      size={18}
-                      className="mt-0.5 shrink-0"
-                    />
-                    {success}
-                  </div>
-                )}
-
-                {/* SUBMIT */}
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="group flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                <form
+                  onSubmit={handleRegister}
+                  className="space-y-5"
                 >
-                  {loading ? (
-                    <>
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                      Creating account...
-                    </>
-                  ) : (
-                    <>
-                      Create account
-                      <ArrowRight
-                        size={18}
-                        className="transition group-hover:translate-x-1"
-                      />
-                    </>
-                  )}
-                </button>
-              </form>
 
-              {/* LOGIN LINK */}
+                  {/* =================================================
+                      ROLE SELECTOR
+                  ================================================= */}
+
+                  <div>
+
+                    <label className="mb-3 block text-sm font-bold text-slate-700">
+                      I am registering as
+                    </label>
+
+                    <div className="grid grid-cols-3 gap-2">
+
+                      <RoleButton
+                        active={role === "FARMER"}
+                        icon={<Sprout size={20} />}
+                        title="Farmer"
+                        onClick={() =>
+                          changeRole("FARMER")
+                        }
+                      />
+
+                      <RoleButton
+                        active={role === "BUYER"}
+                        icon={<Users size={20} />}
+                        title="Mandi Buyer"
+                        onClick={() =>
+                          changeRole("BUYER")
+                        }
+                      />
+
+                      <RoleButton
+                        active={
+                          role === "GOVT_OFFICER"
+                        }
+                        icon={<Landmark size={20} />}
+                        title="Govt. Officer"
+                        onClick={() =>
+                          changeRole(
+                            "GOVT_OFFICER"
+                          )
+                        }
+                      />
+
+                    </div>
+                  </div>
+
+                  {/* =================================================
+                      ROLE DESCRIPTION
+                  ================================================= */}
+
+                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3">
+
+                    <div className="flex items-start gap-3">
+
+                      {role === "FARMER" ? (
+                        <Sprout
+                          size={19}
+                          className="mt-0.5 shrink-0 text-emerald-700"
+                        />
+                      ) : role === "BUYER" ? (
+                        <Building2
+                          size={19}
+                          className="mt-0.5 shrink-0 text-emerald-700"
+                        />
+                      ) : (
+                        <Landmark
+                          size={19}
+                          className="mt-0.5 shrink-0 text-emerald-700"
+                        />
+                      )}
+
+                      <div>
+
+                        <p className="text-sm font-bold text-emerald-900">
+                          {role === "FARMER"
+                            ? "Farmer account"
+                            : role === "BUYER"
+                            ? "Mandi Buyer account"
+                            : "Government Officer account"}
+                        </p>
+
+                        <p className="mt-1 text-xs leading-5 text-emerald-800/70">
+                          {role === "FARMER"
+                            ? "Provide your agricultural and location details."
+                            : role === "BUYER"
+                            ? "Provide your mandi and official employee details."
+                            : "Provide your department and official designation details."}
+                        </p>
+
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* =================================================
+                      BASIC DETAILS
+                  ================================================= */}
+
+                  <InputField
+                    label="Full name"
+                    icon={<UserRound size={18} />}
+                    type="text"
+                    placeholder="Enter your full name"
+                    value={name}
+                    onChange={(value) => {
+                      setName(value);
+                      setError("");
+                    }}
+                  />
+
+                  <InputField
+                    label="Mobile number"
+                    icon={<Phone size={18} />}
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="Enter 10-digit mobile number"
+                    value={mobile}
+                    onChange={(value) => {
+                      setMobile(
+                        value
+                          .replace(/\D/g, "")
+                          .slice(0, 10)
+                      );
+                      setError("");
+                    }}
+                  />
+
+                  {/* =================================================
+                      EMAIL
+                  ================================================= */}
+
+                  <InputField
+                    label={
+                      <>
+                        {role === "FARMER"
+                          ? "Email address"
+                          : "Official email address"}{" "}
+                        <span className="font-normal text-slate-400">
+                          (optional)
+                        </span>
+                      </>
+                    }
+                    icon={<Mail size={18} />}
+                    type="email"
+                    placeholder={
+                      role === "FARMER"
+                        ? "you@example.com"
+                        : "official@example.gov.in"
+                    }
+                    value={email}
+                    onChange={(value) => {
+                      setEmail(value);
+                      setError("");
+                    }}
+                  />
+
+                  {/* =================================================
+                      FARMER DETAILS
+                  ================================================= */}
+
+                  {role === "FARMER" && (
+                    <div className="space-y-5 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+
+                      <div>
+                        <p className="text-sm font-black text-slate-800">
+                          Farmer details
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          These details help identify your
+                          agricultural profile.
+                        </p>
+                      </div>
+
+                      <InputField
+                        label="State"
+                        icon={<MapPin size={18} />}
+                        type="text"
+                        placeholder="Enter your state"
+                        value={state}
+                        onChange={(value) => {
+                          setState(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="District"
+                        icon={<MapPin size={18} />}
+                        type="text"
+                        placeholder="Enter your district"
+                        value={district}
+                        onChange={(value) => {
+                          setDistrict(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="Village"
+                        icon={<MapPin size={18} />}
+                        type="text"
+                        placeholder="Enter your village"
+                        value={village}
+                        onChange={(value) => {
+                          setVillage(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="Farmer ID"
+                        icon={<BadgeCheck size={18} />}
+                        type="text"
+                        placeholder="Enter your Farmer ID"
+                        value={farmerId}
+                        onChange={(value) => {
+                          setFarmerId(value);
+                          setError("");
+                        }}
+                      />
+
+                    </div>
+                  )}
+
+                  {/* =================================================
+                      BUYER DETAILS
+                  ================================================= */}
+
+                  {role === "BUYER" && (
+                    <div className="space-y-5 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+
+                      <div>
+                        <p className="text-sm font-black text-slate-800">
+                          Mandi buyer details
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          Official mandi information is required
+                          for buyer access.
+                        </p>
+                      </div>
+
+                      <InputField
+                        label="Mandi name"
+                        icon={<Building2 size={18} />}
+                        type="text"
+                        placeholder="Enter mandi name"
+                        value={mandiName}
+                        onChange={(value) => {
+                          setMandiName(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="Mandi location"
+                        icon={<MapPin size={18} />}
+                        type="text"
+                        placeholder="City / District"
+                        value={mandiLocation}
+                        onChange={(value) => {
+                          setMandiLocation(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="Employee / Officer ID"
+                        icon={<BadgeCheck size={18} />}
+                        type="text"
+                        placeholder="Enter official ID"
+                        value={employeeId}
+                        onChange={(value) => {
+                          setEmployeeId(value);
+                          setError("");
+                        }}
+                      />
+
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
+
+                        <p className="text-xs font-semibold leading-5 text-amber-800">
+                          Buyer accounts may require additional
+                          authority approval before accessing
+                          mandi operations.
+                        </p>
+
+                      </div>
+
+                    </div>
+                  )}
+
+                  {/* =================================================
+                      GOVERNMENT DETAILS
+                  ================================================= */}
+
+                  {role === "GOVT_OFFICER" && (
+                    <div className="space-y-5 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+
+                      <div>
+                        <p className="text-sm font-black text-slate-800">
+                          Government officer details
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          Provide your official department
+                          information.
+                        </p>
+                      </div>
+
+                      <InputField
+                        label="Department"
+                        icon={<Landmark size={18} />}
+                        type="text"
+                        placeholder="Enter department"
+                        value={department}
+                        onChange={(value) => {
+                          setDepartment(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="Designation"
+                        icon={<UserRound size={18} />}
+                        type="text"
+                        placeholder="Enter designation"
+                        value={designation}
+                        onChange={(value) => {
+                          setDesignation(value);
+                          setError("");
+                        }}
+                      />
+
+                      <InputField
+                        label="Employee / Officer ID"
+                        icon={<BadgeCheck size={18} />}
+                        type="text"
+                        placeholder="Enter official ID"
+                        value={employeeId}
+                        onChange={(value) => {
+                          setEmployeeId(value);
+                          setError("");
+                        }}
+                      />
+
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
+
+                        <p className="text-xs font-semibold leading-5 text-amber-800">
+                          Government officer accounts may require
+                          additional authority approval.
+                        </p>
+
+                      </div>
+
+                    </div>
+                  )}
+
+                  {/* =================================================
+                      PASSWORD
+                  ================================================= */}
+
+                  <div>
+
+                    <label className="mb-2 block text-sm font-bold text-slate-700">
+                      Password
+                    </label>
+
+                    <div className="relative">
+
+                      <LockKeyhole
+                        size={18}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+
+                      <input
+                        type={
+                          showPassword
+                            ? "text"
+                            : "password"
+                        }
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(
+                            e.target.value
+                          );
+                          setError("");
+                        }}
+                        placeholder="Create a password"
+                        className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-12 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowPassword(
+                            !showPassword
+                          )
+                        }
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-700"
+                      >
+                        {showPassword ? (
+                          <EyeOff size={18} />
+                        ) : (
+                          <Eye size={18} />
+                        )}
+                      </button>
+
+                    </div>
+
+                    <p className="mt-2 text-xs text-slate-400">
+                      Use at least 6 characters.
+                    </p>
+
+                  </div>
+
+                  {/* =================================================
+                      CONFIRM PASSWORD
+                  ================================================= */}
+
+                  <div>
+
+                    <label className="mb-2 block text-sm font-bold text-slate-700">
+                      Confirm password
+                    </label>
+
+                    <div className="relative">
+
+                      <LockKeyhole
+                        size={18}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+
+                      <input
+                        type={
+                          showConfirmPassword
+                            ? "text"
+                            : "password"
+                        }
+                        value={
+                          confirmPassword
+                        }
+                        onChange={(e) => {
+                          setConfirmPassword(
+                            e.target.value
+                          );
+                          setError("");
+                        }}
+                        placeholder="Re-enter your password"
+                        className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-12 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowConfirmPassword(
+                            !showConfirmPassword
+                          )
+                        }
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-700"
+                      >
+                        {showConfirmPassword ? (
+                          <EyeOff size={18} />
+                        ) : (
+                          <Eye size={18} />
+                        )}
+                      </button>
+
+                    </div>
+                  </div>
+
+                  {/* =================================================
+                      ERROR
+                  ================================================= */}
+
+                  {error && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-5 text-red-700">
+                      {error}
+                    </div>
+                  )}
+
+                  {/* =================================================
+                      SUCCESS
+                  ================================================= */}
+
+                  {success && (
+                    <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-5 text-emerald-700">
+
+                      <Check
+                        size={18}
+                        className="mt-0.5 shrink-0"
+                      />
+
+                      {success}
+
+                    </div>
+                  )}
+
+                  {/* =================================================
+                      SUBMIT
+                  ================================================= */}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="group flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+
+                    {loading ? (
+                      <>
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Sending verification OTP...
+                      </>
+                    ) : (
+                      <>
+                        Continue to verification
+                        <ArrowRight
+                          size={18}
+                          className="transition group-hover:translate-x-1"
+                        />
+                      </>
+                    )}
+
+                  </button>
+
+                </form>
+
+              ) : (
+
+                /* =================================================
+                   OTP VERIFICATION
+                ================================================= */
+
+                <form
+                  onSubmit={handleVerifyOTP}
+                  className="space-y-6"
+                >
+
+                  {/* VERIFIED MOBILE */}
+
+                  <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5">
+
+                    <div className="flex items-center gap-4">
+
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-700 text-white">
+                        <Phone size={22} />
+                      </div>
+
+                      <div>
+
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                          Verification number
+                        </p>
+
+                        <p className="mt-1 text-lg font-black tracking-wide text-emerald-950">
+                          +91 {mobile}
+                        </p>
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+                  {/* OTP INPUT */}
+
+                  <div>
+
+                    <label className="mb-3 block text-sm font-bold text-slate-700">
+                      Enter 6-digit OTP
+                    </label>
+
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoComplete="one-time-code"
+                      value={otp}
+                      onChange={(e) => {
+                        setOtp(
+                          e.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 6)
+                        );
+                        setError("");
+                      }}
+                      placeholder="000000"
+                      className="h-16 w-full rounded-xl border border-slate-200 bg-slate-50 text-center text-2xl font-black tracking-[0.45em] text-emerald-950 outline-none transition placeholder:text-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                    />
+
+                    <p className="mt-2 text-center text-xs text-slate-400">
+                      OTP is valid for 5 minutes.
+                    </p>
+
+                  </div>
+
+                  {/* DEVELOPMENT OTP */}
+
+                  {developmentOtp && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+
+                      <div className="flex items-start gap-3">
+
+                        <ShieldCheck
+                          size={18}
+                          className="mt-0.5 shrink-0 text-amber-700"
+                        />
+
+                        <div>
+
+                          <p className="text-xs font-black uppercase tracking-wider text-amber-800">
+                            Development OTP
+                          </p>
+
+                          <p className="mt-1 text-2xl font-black tracking-[0.3em] text-amber-950">
+                            {developmentOtp}
+                          </p>
+
+                          <p className="mt-1 text-xs leading-5 text-amber-800/70">
+                            This is displayed only for development
+                            testing. In production, the OTP will be
+                            delivered through an SMS provider.
+                          </p>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+                  )}
+
+                  {/* ERROR */}
+
+                  {error && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-5 text-red-700">
+                      {error}
+                    </div>
+                  )}
+
+                  {/* SUCCESS */}
+
+                  {success && (
+                    <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-5 text-emerald-700">
+
+                      <Check
+                        size={18}
+                        className="mt-0.5 shrink-0"
+                      />
+
+                      {success}
+
+                    </div>
+                  )}
+
+                  {/* VERIFY */}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="group flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+
+                    {loading ? (
+                      <>
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Verifying...
+                      </>
+                    ) : (
+                      <>
+                        Verify & Create Account
+                        <ArrowRight
+                          size={18}
+                          className="transition group-hover:translate-x-1"
+                        />
+                      </>
+                    )}
+
+                  </button>
+
+                  {/* RESEND */}
+
+                  <button
+                    type="button"
+                    onClick={handleResendOTP}
+                    disabled={resending}
+                    className="flex w-full items-center justify-center gap-2 text-sm font-bold text-emerald-700 hover:text-emerald-900 disabled:opacity-50"
+                  >
+
+                    <RotateCcw
+                      size={16}
+                      className={
+                        resending
+                          ? "animate-spin"
+                          : ""
+                      }
+                    />
+
+                    {resending
+                      ? "Generating new OTP..."
+                      : "Resend OTP"}
+
+                  </button>
+
+                  {/* BACK */}
+
+                  <button
+                    type="button"
+                    onClick={backToDetails}
+                    className="flex w-full items-center justify-center gap-2 text-sm font-semibold text-slate-500 hover:text-emerald-700"
+                  >
+                    <ArrowLeft size={16} />
+                    Edit registration details
+                  </button>
+
+                </form>
+              )}
+
+              {/* =================================================
+                  LOGIN LINK
+              ================================================= */}
+
               <div className="mt-6 border-t border-slate-100 pt-5 text-center">
+
                 <p className="text-sm text-slate-500">
                   Already have an account?
                 </p>
@@ -536,14 +1477,22 @@ export default function RegisterPage() {
                 >
                   Sign in to Krishiflow
                 </Link>
+
               </div>
+
             </div>
 
             {/* SECURITY */}
+
             <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-slate-400">
+
               <ShieldCheck size={15} />
-              Your information is protected with secure authentication.
+
+              Mobile verification protects your account from
+              unverified registrations.
+
             </div>
+
           </div>
         </section>
       </div>
@@ -551,9 +1500,12 @@ export default function RegisterPage() {
   );
 }
 
-/* ============================================================
-   ROLE BUTTON
-============================================================ */
+
+/*
+============================================================
+ROLE BUTTON
+============================================================
+*/
 
 function RoleButton({
   active,
@@ -578,7 +1530,10 @@ function RoleButton({
     >
       {active && (
         <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white">
-          <Check size={12} strokeWidth={3} />
+          <Check
+            size={12}
+            strokeWidth={3}
+          />
         </span>
       )}
 
@@ -591,9 +1546,12 @@ function RoleButton({
   );
 }
 
-/* ============================================================
-   INPUT FIELD
-============================================================ */
+
+/*
+============================================================
+INPUT FIELD
+============================================================
+*/
 
 function InputField({
   label,
@@ -622,11 +1580,13 @@ function InputField({
 }) {
   return (
     <div>
+
       <label className="mb-2 block text-sm font-bold text-slate-700">
         {label}
       </label>
 
       <div className="relative">
+
         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
           {icon}
         </span>
@@ -636,18 +1596,24 @@ function InputField({
           inputMode={inputMode}
           maxLength={maxLength}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) =>
+            onChange(e.target.value)
+          }
           placeholder={placeholder}
           className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
         />
+
       </div>
     </div>
   );
 }
 
-/* ============================================================
-   BENEFIT
-============================================================ */
+
+/*
+============================================================
+BENEFIT
+============================================================
+*/
 
 function Benefit({
   icon,
@@ -660,11 +1626,13 @@ function Benefit({
 }) {
   return (
     <div className="flex items-center gap-4">
+
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-emerald-300">
         {icon}
       </div>
 
       <div>
+
         <p className="text-sm font-bold text-white">
           {title}
         </p>
@@ -672,39 +1640,8 @@ function Benefit({
         <p className="mt-1 text-xs text-emerald-100/40">
           {text}
         </p>
+
       </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   CALENDAR ICON
-============================================================ */
-
-function CalendarIcon() {
-  return (
-    <div className="flex h-[19px] w-[19px] items-center justify-center">
-      <svg
-        width="19"
-        height="19"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect
-          width="18"
-          height="18"
-          x="3"
-          y="4"
-          rx="2"
-        />
-        <line x1="16" x2="16" y1="2" y2="6" />
-        <line x1="8" x2="8" y1="2" y2="6" />
-        <line x1="3" x2="21" y1="10" y2="10" />
-      </svg>
     </div>
   );
 }
