@@ -30,8 +30,8 @@ const pendingRegistrations = new Map();
 OTP validity:
 5 minutes
 */
-const OTP_EXPIRY_MS = 5 * 60 * 1000;
 
+const OTP_EXPIRY_MS = 5 * 60 * 1000;
 
 /*
 ========================================================
@@ -45,11 +45,9 @@ function normalizeMobile(mobile) {
         .slice(-10);
 }
 
-
 function isValidIndianMobile(mobile) {
     return /^[6-9]\d{9}$/.test(mobile);
 }
-
 
 function isValidEmail(email) {
     if (!email) {
@@ -59,16 +57,13 @@ function isValidEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-
 function generateOTP() {
     return crypto.randomInt(100000, 1000000).toString();
 }
 
-
 function generateRegistrationId() {
     return crypto.randomUUID();
 }
-
 
 /*
 ========================================================
@@ -79,7 +74,6 @@ POST /api/auth/register
 This does NOT immediately create the user.
 
 It:
-
 1. Validates role
 2. Validates role-specific information
 3. Checks whether mobile already exists
@@ -115,7 +109,6 @@ router.post("/register", async (req, res) => {
             designation
         } = req.body;
 
-
         /*
         ------------------------------------------------
         BASIC VALIDATION
@@ -130,13 +123,13 @@ router.post("/register", async (req, res) => {
             });
         }
 
-
         const cleanName = String(name).trim();
+
         const cleanMobile = normalizeMobile(mobile);
+
         const cleanEmail = email
             ? String(email).trim().toLowerCase()
             : null;
-
 
         if (cleanName.length < 2) {
             return res.status(400).json({
@@ -144,7 +137,6 @@ router.post("/register", async (req, res) => {
                 message: "Please enter a valid full name."
             });
         }
-
 
         if (!isValidIndianMobile(cleanMobile)) {
             return res.status(400).json({
@@ -154,14 +146,12 @@ router.post("/register", async (req, res) => {
             });
         }
 
-
         if (!isValidEmail(cleanEmail)) {
             return res.status(400).json({
                 success: false,
                 message: "Please enter a valid email address."
             });
         }
-
 
         if (password.length < 6) {
             return res.status(400).json({
@@ -170,7 +160,6 @@ router.post("/register", async (req, res) => {
                     "Password must contain at least 6 characters."
             });
         }
-
 
         /*
         ------------------------------------------------
@@ -184,7 +173,6 @@ router.post("/register", async (req, res) => {
             "GOVT_OFFICER"
         ];
 
-
         if (!allowedRoles.includes(role)) {
             return res.status(400).json({
                 success: false,
@@ -193,7 +181,6 @@ router.post("/register", async (req, res) => {
             });
         }
 
-
         /*
         ------------------------------------------------
         ROLE-SPECIFIC VALIDATION
@@ -201,7 +188,6 @@ router.post("/register", async (req, res) => {
         */
 
         if (role === "FARMER") {
-
             if (
                 !state ||
                 !district ||
@@ -216,9 +202,7 @@ router.post("/register", async (req, res) => {
             }
         }
 
-
         if (role === "BUYER") {
-
             if (
                 !mandiName ||
                 !mandiLocation ||
@@ -232,9 +216,7 @@ router.post("/register", async (req, res) => {
             }
         }
 
-
         if (role === "GOVT_OFFICER") {
-
             if (
                 !department ||
                 !designation ||
@@ -247,7 +229,6 @@ router.post("/register", async (req, res) => {
                 });
             }
         }
-
 
         /*
         ------------------------------------------------
@@ -264,7 +245,6 @@ router.post("/register", async (req, res) => {
             [cleanMobile]
         );
 
-
         if (existingUser.rows.length > 0) {
             return res.status(409).json({
                 success: false,
@@ -273,7 +253,6 @@ router.post("/register", async (req, res) => {
             });
         }
 
-
         /*
         ------------------------------------------------
         CHECK EXISTING EMAIL
@@ -281,7 +260,6 @@ router.post("/register", async (req, res) => {
         */
 
         if (cleanEmail) {
-
             const existingEmail = await pool.query(
                 `
                 SELECT id
@@ -291,7 +269,6 @@ router.post("/register", async (req, res) => {
                 [cleanEmail]
             );
 
-
             if (existingEmail.rows.length > 0) {
                 return res.status(409).json({
                     success: false,
@@ -300,7 +277,6 @@ router.post("/register", async (req, res) => {
                 });
             }
         }
-
 
         /*
         ------------------------------------------------
@@ -313,7 +289,6 @@ router.post("/register", async (req, res) => {
             12
         );
 
-
         /*
         ------------------------------------------------
         GENERATE OTP
@@ -324,7 +299,6 @@ router.post("/register", async (req, res) => {
 
         const registrationId =
             generateRegistrationId();
-
 
         /*
         ------------------------------------------------
@@ -378,30 +352,30 @@ router.post("/register", async (req, res) => {
                     : null,
 
                 otp,
+
                 expiresAt:
                     Date.now() + OTP_EXPIRY_MS
             }
         );
-
 
         /*
         ------------------------------------------------
         DEVELOPMENT OTP
         ------------------------------------------------
 
-        DO NOT expose OTP like this in production.
+        For prototype testing, the OTP is:
+        1. Logged in backend terminal
+        2. Returned to frontend
 
-        For now it is logged in the backend terminal so
-        we can test the complete verification flow.
-
-        Later we will connect an actual SMS provider.
+        IMPORTANT:
+        Do NOT expose OTP in API response when using
+        a real production SMS/OTP provider.
         ------------------------------------------------
         */
 
         console.log(
             `Krishiflow OTP for ${cleanMobile}: ${otp}`
         );
-
 
         /*
         ------------------------------------------------
@@ -411,24 +385,23 @@ router.post("/register", async (req, res) => {
 
         return res.status(200).json({
             success: true,
+
             message:
                 "Registration details accepted. OTP verification is required.",
+
             registrationId,
 
             /*
-            DEVELOPMENT ONLY
+            DEVELOPMENT / PROTOTYPE ONLY
 
-            Remove this field when real SMS delivery
-            is connected.
+            This is intentionally returned so the
+            frontend OTP popup can display the OTP.
             */
-            developmentOtp:
-                process.env.NODE_ENV !== "production"
-                    ? otp
-                    : undefined
+
+            developmentOtp: otp
         });
 
     } catch (error) {
-
         console.error(
             "Registration error:"
         );
@@ -442,7 +415,6 @@ router.post("/register", async (req, res) => {
         });
     }
 });
-
 
 /*
 ========================================================
@@ -464,14 +436,11 @@ inserted into PostgreSQL.
 router.post(
     "/verify-registration",
     async (req, res) => {
-
         try {
-
             const {
                 registrationId,
                 otp
             } = req.body;
-
 
             if (
                 !registrationId ||
@@ -484,7 +453,6 @@ router.post(
                 });
             }
 
-
             /*
             ------------------------------------------------
             FIND PENDING REGISTRATION
@@ -496,7 +464,6 @@ router.post(
                     registrationId
                 );
 
-
             if (!pending) {
                 return res.status(404).json({
                     success: false,
@@ -504,7 +471,6 @@ router.post(
                         "Registration session not found or already completed."
                 });
             }
-
 
             /*
             ------------------------------------------------
@@ -516,7 +482,6 @@ router.post(
                 Date.now() >
                 pending.expiresAt
             ) {
-
                 pendingRegistrations.delete(
                     registrationId
                 );
@@ -528,7 +493,6 @@ router.post(
                 });
             }
 
-
             /*
             ------------------------------------------------
             CHECK OTP
@@ -539,14 +503,12 @@ router.post(
                 String(otp).trim() !==
                 pending.otp
             ) {
-
                 return res.status(400).json({
                     success: false,
                     message:
                         "Incorrect OTP. Please try again."
                 });
             }
-
 
             /*
             ------------------------------------------------
@@ -564,11 +526,9 @@ router.post(
                     [pending.mobile]
                 );
 
-
             if (
                 existingUser.rows.length > 0
             ) {
-
                 pendingRegistrations.delete(
                     registrationId
                 );
@@ -580,14 +540,12 @@ router.post(
                 });
             }
 
-
             /*
             ------------------------------------------------
             CREATE USER
             ------------------------------------------------
 
             IMPORTANT:
-
             We only store the fields currently present
             in your users table.
 
@@ -631,10 +589,8 @@ router.post(
                     ]
                 );
 
-
             const user =
                 result.rows[0];
-
 
             /*
             ------------------------------------------------
@@ -646,7 +602,6 @@ router.post(
                 registrationId
             );
 
-
             /*
             ------------------------------------------------
             RESPONSE
@@ -655,8 +610,10 @@ router.post(
 
             return res.status(201).json({
                 success: true,
+
                 message:
                     "Mobile number verified and registration completed successfully.",
+
                 user: {
                     id: user.id,
                     name: user.name,
@@ -669,7 +626,6 @@ router.post(
             });
 
         } catch (error) {
-
             console.error(
                 "Registration verification error:"
             );
@@ -685,7 +641,6 @@ router.post(
     }
 );
 
-
 /*
 ========================================================
 RESEND OTP
@@ -696,13 +651,10 @@ POST /api/auth/resend-registration-otp
 router.post(
     "/resend-registration-otp",
     async (req, res) => {
-
         try {
-
             const {
                 registrationId
             } = req.body;
-
 
             if (!registrationId) {
                 return res.status(400).json({
@@ -712,12 +664,10 @@ router.post(
                 });
             }
 
-
             const pending =
                 pendingRegistrations.get(
                     registrationId
                 );
-
 
             if (!pending) {
                 return res.status(404).json({
@@ -727,7 +677,6 @@ router.post(
                 });
             }
 
-
             /*
             Generate new OTP
             */
@@ -735,19 +684,16 @@ router.post(
             const newOtp =
                 generateOTP();
 
-
             pending.otp = newOtp;
 
             pending.expiresAt =
                 Date.now() +
                 OTP_EXPIRY_MS;
 
-
             pendingRegistrations.set(
                 registrationId,
                 pending
             );
-
 
             /*
             Development logging only.
@@ -757,19 +703,23 @@ router.post(
                 `Krishiflow new OTP for ${pending.mobile}: ${newOtp}`
             );
 
-
             return res.status(200).json({
                 success: true,
+
                 message:
                     "A new OTP has been generated.",
-                developmentOtp:
-                    process.env.NODE_ENV !== "production"
-                        ? newOtp
-                        : undefined
+
+                /*
+                DEVELOPMENT / PROTOTYPE ONLY
+
+                Returned so the frontend popup can
+                display the new OTP.
+                */
+
+                developmentOtp: newOtp
             });
 
         } catch (error) {
-
             console.error(
                 "Resend OTP error:"
             );
@@ -785,7 +735,6 @@ router.post(
     }
 );
 
-
 /*
 ========================================================
 LOGIN
@@ -794,17 +743,13 @@ POST /api/auth/login
 */
 
 router.post("/login", async (req, res) => {
-
     try {
-
         const {
             mobile,
             password
         } = req.body;
 
-
         if (!mobile || !password) {
-
             return res.status(400).json({
                 success: false,
                 message:
@@ -812,20 +757,16 @@ router.post("/login", async (req, res) => {
             });
         }
 
-
         const cleanMobile =
             normalizeMobile(mobile);
 
-
         if (!isValidIndianMobile(cleanMobile)) {
-
             return res.status(400).json({
                 success: false,
                 message:
                     "Please enter a valid 10-digit Indian mobile number."
             });
         }
-
 
         /*
         ------------------------------------------------
@@ -850,9 +791,7 @@ router.post("/login", async (req, res) => {
                 [cleanMobile]
             );
 
-
         if (result.rows.length === 0) {
-
             return res.status(401).json({
                 success: false,
                 message:
@@ -860,10 +799,8 @@ router.post("/login", async (req, res) => {
             });
         }
 
-
         const user =
             result.rows[0];
-
 
         /*
         ------------------------------------------------
@@ -877,16 +814,13 @@ router.post("/login", async (req, res) => {
                 user.password
             );
 
-
         if (!passwordCorrect) {
-
             return res.status(401).json({
                 success: false,
                 message:
                     "Invalid mobile number or password."
             });
         }
-
 
         /*
         ------------------------------------------------
@@ -895,7 +829,6 @@ router.post("/login", async (req, res) => {
         */
 
         if (!process.env.JWT_SECRET) {
-
             console.error(
                 "JWT_SECRET is missing."
             );
@@ -906,7 +839,6 @@ router.post("/login", async (req, res) => {
                     "JWT configuration error."
             });
         }
-
 
         /*
         ------------------------------------------------
@@ -926,7 +858,6 @@ router.post("/login", async (req, res) => {
                 }
             );
 
-
         /*
         ------------------------------------------------
         LOGIN SUCCESS
@@ -934,7 +865,6 @@ router.post("/login", async (req, res) => {
         */
 
         return res.status(200).json({
-
             success: true,
 
             message:
@@ -954,7 +884,6 @@ router.post("/login", async (req, res) => {
         });
 
     } catch (error) {
-
         console.error(
             "Login error:"
         );
@@ -969,7 +898,6 @@ router.post("/login", async (req, res) => {
     }
 });
 
-
 /*
 ========================================================
 PROTECTED FARMER TEST
@@ -982,16 +910,16 @@ router.get(
     protect,
     authorize("FARMER"),
     (req, res) => {
-
         res.json({
             success: true,
+
             message:
                 "Welcome to the Farmer Portal!",
+
             user: req.user
         });
     }
 );
-
 
 /*
 ========================================================
@@ -1005,16 +933,16 @@ router.get(
     protect,
     authorize("BUYER"),
     (req, res) => {
-
         res.json({
             success: true,
+
             message:
                 "Welcome to the Buyer / Mandi Officer Dashboard!",
+
             user: req.user
         });
     }
 );
-
 
 /*
 ========================================================
@@ -1028,15 +956,15 @@ router.get(
     protect,
     authorize("GOVT_OFFICER"),
     (req, res) => {
-
         res.json({
             success: true,
+
             message:
                 "Welcome to the Government Officer Dashboard!",
+
             user: req.user
         });
     }
 );
-
 
 module.exports = router;
