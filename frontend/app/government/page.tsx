@@ -15,10 +15,13 @@ import {
   Ticket,
   ShieldCheck,
   Building2,
-  ChevronRight,
+  UserCheck,
+  ArrowRight,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "https://krishiflow-backend.onrender.com";
 
 type Booking = {
   id: number;
@@ -38,8 +41,8 @@ type Booking = {
   token: string;
   confirmationCode: string;
   status: string;
-  buyerStatus?: string;
-  governmentStatus?: string;
+  buyerStatus: string;
+  governmentStatus: string;
   source?: string;
   buyerName?: string;
   buyerMobile?: string;
@@ -58,8 +61,12 @@ type ActionLoading = {
   type: "accept" | "decline" | null;
 };
 
+/* -------------------------------------------------------
+   HELPERS
+------------------------------------------------------- */
+
 function formatDate(dateValue: string) {
-  if (!dateValue) return "—";
+  if (!dateValue) return "Booking date";
 
   const date = new Date(dateValue);
 
@@ -74,10 +81,26 @@ function formatDate(dateValue: string) {
   });
 }
 
+function formatMoney(value: number | string | undefined) {
+  const amount = Number(value || 0);
+
+  if (!amount) {
+    return "Value under review";
+  }
+
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+function getBuyerStatus(booking: Booking) {
+  return (
+    booking.buyerStatus ||
+    "PENDING"
+  ).toUpperCase();
+}
+
 function getGovernmentStatus(booking: Booking) {
   return (
     booking.governmentStatus ||
-    booking.status ||
     "PENDING"
   ).toUpperCase();
 }
@@ -85,70 +108,135 @@ function getGovernmentStatus(booking: Booking) {
 function formatBooking(row: any): Booking {
   return {
     id: Number(row.id),
-    farmerName: row.farmer_name || row.farmerName || "Unknown Farmer",
-    mobile: row.mobile || "",
-    farmerId: row.farmer_id || row.farmerId || "",
-    crop: row.crop || "—",
-    quantity: row.quantity ?? 0,
-    unit: row.unit || "Quintal",
-    mandi: row.mandi || "—",
-    center: row.center || "",
-    city: row.city || "",
-    state: row.state || "",
-    bookingDate: row.booking_date || row.bookingDate || "",
-    slot: row.slot || "—",
-    slotId: row.slot_id || row.slotId || "",
-    token: row.token || "—",
+
+    farmerName:
+      row.farmer_name ||
+      row.farmerName ||
+      "Farmer",
+
+    mobile:
+      row.mobile ||
+      "Mobile registered",
+
+    farmerId:
+      row.farmer_id ||
+      row.farmerId ||
+      "",
+
+    crop:
+      row.crop ||
+      "Crop",
+
+    quantity:
+      row.quantity ??
+      0,
+
+    unit:
+      row.unit ||
+      "Quintal",
+
+    mandi:
+      row.mandi ||
+      "Mandi",
+
+    center:
+      row.center ||
+      "",
+
+    city:
+      row.city ||
+      "",
+
+    state:
+      row.state ||
+      "",
+
+    bookingDate:
+      row.booking_date ||
+      row.bookingDate ||
+      "",
+
+    slot:
+      row.slot ||
+      "Scheduled slot",
+
+    slotId:
+      row.slot_id ||
+      row.slotId ||
+      "",
+
+    token:
+      row.token ||
+      `KRF-${row.id || "BOOKING"}`,
+
     confirmationCode:
       row.confirmation_code ||
       row.confirmationCode ||
-      "",
-    status: row.status || "PENDING",
+      "Verification code",
+
+    status:
+      row.status ||
+      "PENDING",
+
     buyerStatus:
       row.buyer_status ||
       row.buyerStatus ||
       "PENDING",
+
     governmentStatus:
       row.government_status ||
       row.governmentStatus ||
       "PENDING",
-    source: row.source || "IVR",
+
+    source:
+      row.source ||
+      "IVR",
+
     buyerName:
       row.buyer_name ||
       row.buyerName ||
       "",
+
     buyerMobile:
       row.buyer_mobile ||
       row.buyerMobile ||
       "",
+
     buyerRole:
       row.buyer_role ||
       row.buyerRole ||
       "",
+
     governmentName:
       row.government_name ||
       row.governmentName ||
       "",
+
     stallNumber:
       row.stall_number ||
       row.stallNumber ||
       "",
+
     gateNumber:
       row.gate_number ||
       row.gateNumber ||
       "",
+
     mandiPrice:
       row.mandi_price ??
       row.mandiPrice ??
       0,
+
     estimatedValue:
       row.estimated_value ??
       row.estimatedValue ??
       0,
+
     qrData:
       row.qr_data ||
       row.qrData ||
       "",
+
     createdAt:
       row.created_at ||
       row.createdAt ||
@@ -156,13 +244,24 @@ function formatBooking(row: any): Booking {
   };
 }
 
+/* -------------------------------------------------------
+   PAGE
+------------------------------------------------------- */
+
 export default function GovernmentPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [loading, setLoading] =
+    useState(true);
+
+  const [refreshing, setRefreshing] =
+    useState(false);
+
+  const [search, setSearch] =
+    useState("");
+
+  const [statusFilter, setStatusFilter] =
+    useState("ALL");
 
   const [actionLoading, setActionLoading] =
     useState<ActionLoading>({
@@ -170,9 +269,21 @@ export default function GovernmentPage() {
       type: null,
     });
 
-  const [message, setMessage] = useState("");
+  const [message, setMessage] =
+    useState("");
 
-  const getBookings = async (showRefresh = false) => {
+  const [messageType, setMessageType] =
+    useState<"success" | "error" | "info">(
+      "info"
+    );
+
+  /* -----------------------------------------------------
+     LOAD SAME BOOKINGS USED BY BUYER
+  ----------------------------------------------------- */
+
+  const getBookings = async (
+    showRefresh = false
+  ) => {
     try {
       if (showRefresh) {
         setRefreshing(true);
@@ -182,8 +293,13 @@ export default function GovernmentPage() {
 
       setMessage("");
 
+      /*
+       * IMPORTANT:
+       * Government and Buyer now read the SAME
+       * booking collection.
+       */
       const response = await fetch(
-        `${API_URL}/api/buyer/government/bookings`,
+        `${API_URL}/api/buyer/bookings`,
         {
           method: "GET",
           cache: "no-store",
@@ -198,19 +314,29 @@ export default function GovernmentPage() {
       if (!response.ok) {
         throw new Error(
           data?.message ||
-            "Unable to load government bookings."
+            "Unable to load farmer bookings."
         );
       }
 
-      const rows = Array.isArray(data?.bookings)
-        ? data.bookings
-        : Array.isArray(data)
-        ? data
-        : [];
+      const rows =
+        Array.isArray(data?.bookings)
+          ? data.bookings
+          : Array.isArray(data)
+          ? data
+          : [];
 
-      const formatted = rows.map(formatBooking);
+      const formatted =
+        rows.map(formatBooking);
 
       setBookings(formatted);
+
+      if (formatted.length === 0) {
+        setMessage(
+          "No farmer bookings are available yet. Create a booking from the Farmer portal to see it here."
+        );
+
+        setMessageType("info");
+      }
     } catch (error: any) {
       console.error(
         "Government bookings error:",
@@ -219,8 +345,10 @@ export default function GovernmentPage() {
 
       setMessage(
         error?.message ||
-          "Unable to connect to the server."
+          "Unable to connect to the Krishiflow server."
       );
+
+      setMessageType("error");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -261,18 +389,48 @@ export default function GovernmentPage() {
     };
   }, []);
 
+  /* -----------------------------------------------------
+     FILTERING
+  ----------------------------------------------------- */
+
   const filteredBookings = useMemo(() => {
-    const searchText = search
-      .trim()
-      .toLowerCase();
+    const searchText =
+      search.trim().toLowerCase();
 
     return bookings.filter((booking) => {
-      const status =
+      const buyerStatus =
+        getBuyerStatus(booking);
+
+      const governmentStatus =
         getGovernmentStatus(booking);
 
-      const matchesStatus =
-        statusFilter === "ALL" ||
-        status === statusFilter;
+      let matchesStatus = true;
+
+      if (statusFilter === "BUYER_ACCEPTED") {
+        matchesStatus =
+          buyerStatus === "ACCEPTED";
+      } else if (
+        statusFilter === "GOVT_PENDING"
+      ) {
+        matchesStatus =
+          buyerStatus === "ACCEPTED" &&
+          governmentStatus === "PENDING";
+      } else if (
+        statusFilter === "APPROVED"
+      ) {
+        matchesStatus =
+          governmentStatus === "ACCEPTED";
+      } else if (
+        statusFilter === "DECLINED"
+      ) {
+        matchesStatus =
+          governmentStatus === "DECLINED";
+      } else if (
+        statusFilter === "WAITING_BUYER"
+      ) {
+        matchesStatus =
+          buyerStatus !== "ACCEPTED";
+      }
 
       const searchableText = [
         booking.farmerName,
@@ -286,13 +444,18 @@ export default function GovernmentPage() {
         booking.token,
         booking.confirmationCode,
         booking.slot,
+        booking.buyerName,
+        booking.stallNumber,
+        booking.gateNumber,
       ]
         .join(" ")
         .toLowerCase();
 
       const matchesSearch =
         !searchText ||
-        searchableText.includes(searchText);
+        searchableText.includes(
+          searchText
+        );
 
       return (
         matchesStatus &&
@@ -305,29 +468,70 @@ export default function GovernmentPage() {
     statusFilter,
   ]);
 
-  const totalBookings = bookings.length;
+  /* -----------------------------------------------------
+     STATS
+  ----------------------------------------------------- */
 
-  const pendingBookings = bookings.filter(
-    (booking) =>
-      getGovernmentStatus(booking) ===
-      "PENDING"
-  ).length;
+  const totalBookings =
+    bookings.length;
 
-  const acceptedBookings = bookings.filter(
-    (booking) =>
-      getGovernmentStatus(booking) ===
-      "ACCEPTED"
-  ).length;
+  const waitingForBuyer =
+    bookings.filter(
+      (booking) =>
+        getBuyerStatus(booking) !==
+        "ACCEPTED"
+    ).length;
 
-  const declinedBookings = bookings.filter(
-    (booking) =>
-      getGovernmentStatus(booking) ===
-      "DECLINED"
-  ).length;
+  const governmentPending =
+    bookings.filter(
+      (booking) =>
+        getBuyerStatus(booking) ===
+          "ACCEPTED" &&
+        getGovernmentStatus(
+          booking
+        ) === "PENDING"
+    ).length;
+
+  const approvedBookings =
+    bookings.filter(
+      (booking) =>
+        getGovernmentStatus(
+          booking
+        ) === "ACCEPTED"
+    ).length;
+
+  const declinedBookings =
+    bookings.filter(
+      (booking) =>
+        getGovernmentStatus(
+          booking
+        ) === "DECLINED"
+    ).length;
+
+  /* -----------------------------------------------------
+     GOVERNMENT APPROVE
+  ----------------------------------------------------- */
 
   const handleAccept = async (
     booking: Booking
   ) => {
+    /*
+     * Government approval is allowed only
+     * after Buyer/Mandi Officer approval.
+     */
+    if (
+      getBuyerStatus(booking) !==
+      "ACCEPTED"
+    ) {
+      setMessage(
+        `Booking ${booking.token} is waiting for Buyer/Mandi Officer approval.`
+      );
+
+      setMessageType("info");
+
+      return;
+    }
+
     try {
       setActionLoading({
         id: booking.id,
@@ -340,40 +544,52 @@ export default function GovernmentPage() {
         typeof window !== "undefined"
           ? localStorage.getItem(
               "governmentName"
-            ) || "Government Officer"
+            ) ||
+            "Government Officer"
           : "Government Officer";
 
+      /*
+       * This endpoint will be connected
+       * properly after we update buyerRoutes.js.
+       */
       const response = await fetch(
         `${API_URL}/api/buyer/government/bookings/${booking.id}/accept`,
         {
           method: "PATCH",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
           body: JSON.stringify({
             governmentName,
             stallNumber:
-              booking.stallNumber || "",
+              booking.stallNumber ||
+              "",
             gateNumber:
-              booking.gateNumber || "",
+              booking.gateNumber ||
+              "",
           }),
         }
       );
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       if (!response.ok) {
         throw new Error(
           data?.message ||
-            "Unable to accept booking."
+            "Unable to approve government request."
         );
       }
 
-      const updatedBooking = data?.booking;
+      const updatedBooking =
+        data?.booking;
 
       if (updatedBooking) {
         const formatted =
-          formatBooking(updatedBooking);
+          formatBooking(
+            updatedBooking
+          );
 
         setBookings((current) =>
           current.map((item) =>
@@ -390,7 +606,6 @@ export default function GovernmentPage() {
                   ...item,
                   governmentStatus:
                     "ACCEPTED",
-                  status: "ACCEPTED",
                 }
               : item
           )
@@ -398,8 +613,10 @@ export default function GovernmentPage() {
       }
 
       setMessage(
-        `Booking ${booking.token} accepted successfully.`
+        `Booking ${booking.token} has been approved by Government.`
       );
+
+      setMessageType("success");
 
       window.dispatchEvent(
         new Event(
@@ -408,14 +625,16 @@ export default function GovernmentPage() {
       );
     } catch (error: any) {
       console.error(
-        "Accept booking error:",
+        "Government approval error:",
         error
       );
 
       setMessage(
         error?.message ||
-          "Unable to accept booking."
+          "Unable to approve booking."
       );
+
+      setMessageType("error");
     } finally {
       setActionLoading({
         id: null,
@@ -424,12 +643,17 @@ export default function GovernmentPage() {
     }
   };
 
+  /* -----------------------------------------------------
+     GOVERNMENT DECLINE
+  ----------------------------------------------------- */
+
   const handleDecline = async (
     booking: Booking
   ) => {
-    const confirmed = window.confirm(
-      `Decline booking ${booking.token}?`
-    );
+    const confirmed =
+      window.confirm(
+        `Decline government approval for ${booking.token}?`
+      );
 
     if (!confirmed) return;
 
@@ -446,25 +670,30 @@ export default function GovernmentPage() {
         {
           method: "PATCH",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
         }
       );
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       if (!response.ok) {
         throw new Error(
           data?.message ||
-            "Unable to decline booking."
+            "Unable to decline government request."
         );
       }
 
-      const updatedBooking = data?.booking;
+      const updatedBooking =
+        data?.booking;
 
       if (updatedBooking) {
         const formatted =
-          formatBooking(updatedBooking);
+          formatBooking(
+            updatedBooking
+          );
 
         setBookings((current) =>
           current.map((item) =>
@@ -481,7 +710,6 @@ export default function GovernmentPage() {
                   ...item,
                   governmentStatus:
                     "DECLINED",
-                  status: "DECLINED",
                 }
               : item
           )
@@ -489,8 +717,10 @@ export default function GovernmentPage() {
       }
 
       setMessage(
-        `Booking ${booking.token} declined.`
+        `Booking ${booking.token} has been declined by Government.`
       );
+
+      setMessageType("success");
 
       window.dispatchEvent(
         new Event(
@@ -499,7 +729,7 @@ export default function GovernmentPage() {
       );
     } catch (error: any) {
       console.error(
-        "Decline booking error:",
+        "Government decline error:",
         error
       );
 
@@ -507,6 +737,8 @@ export default function GovernmentPage() {
         error?.message ||
           "Unable to decline booking."
       );
+
+      setMessageType("error");
     } finally {
       setActionLoading({
         id: null,
@@ -515,14 +747,25 @@ export default function GovernmentPage() {
     }
   };
 
+  /* -----------------------------------------------------
+     LOGOUT
+  ----------------------------------------------------- */
+
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    localStorage.removeItem(
+      "token"
+    );
+
+    localStorage.removeItem(
+      "user"
+    );
+
     localStorage.removeItem(
       "governmentName"
     );
 
-    window.location.href = "/login";
+    window.location.href =
+      "/login";
   };
 
   return (
@@ -591,7 +834,9 @@ export default function GovernmentPage() {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#E8F4EE] px-3 py-1.5 text-xs font-bold text-[#176B45]">
-                <Building2 size={14} />
+                <Building2
+                  size={14}
+                />
                 PROCUREMENT CONTROL
               </div>
 
@@ -600,29 +845,75 @@ export default function GovernmentPage() {
               </h2>
 
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
-                Review farmer procurement bookings,
-                verify requests, and manage government
-                approval status from one dashboard.
+                Review the same farmer
+                bookings processed by the
+                Mandi Officer and verify
+                government approval from
+                one connected dashboard.
               </p>
             </div>
 
             <div className="rounded-2xl border border-[#E7D4A6] bg-[#FFF9EA] px-5 py-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C58A18] text-white">
-                  <ShieldCheck size={20} />
+                  <ShieldCheck
+                    size={20}
+                  />
                 </div>
 
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Live records
+                    Connected records
                   </p>
 
                   <p className="text-lg font-black text-slate-900">
-                    {totalBookings} bookings
+                    {totalBookings}{" "}
+                    farmer bookings
                   </p>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* FLOW INDICATOR */}
+          <div className="mt-7 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-[#F8FAF8] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <FlowStep
+              number="01"
+              label="Farmer Booking"
+              active
+            />
+
+            <ArrowRight
+              className="hidden text-slate-300 sm:block"
+              size={20}
+            />
+
+            <FlowStep
+              number="02"
+              label="Buyer Approval"
+              active
+            />
+
+            <ArrowRight
+              className="hidden text-slate-300 sm:block"
+              size={20}
+            />
+
+            <FlowStep
+              number="03"
+              label="Government Verification"
+              active
+            />
+
+            <ArrowRight
+              className="hidden text-slate-300 sm:block"
+              size={20}
+            />
+
+            <FlowStep
+              number="04"
+              label="Procurement"
+            />
           </div>
         </div>
       </section>
@@ -630,7 +921,7 @@ export default function GovernmentPage() {
       {/* CONTENT */}
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* STATS */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <StatCard
             title="Total Bookings"
             value={totalBookings}
@@ -640,8 +931,8 @@ export default function GovernmentPage() {
           />
 
           <StatCard
-            title="Awaiting Action"
-            value={pendingBookings}
+            title="Waiting Buyer"
+            value={waitingForBuyer}
             icon={
               <Clock3 size={20} />
             }
@@ -649,10 +940,21 @@ export default function GovernmentPage() {
           />
 
           <StatCard
-            title="Accepted"
-            value={acceptedBookings}
+            title="Govt Awaiting"
+            value={governmentPending}
             icon={
-              <CheckCircle2 size={20} />
+              <ShieldCheck size={20} />
+            }
+            accent
+          />
+
+          <StatCard
+            title="Approved"
+            value={approvedBookings}
+            icon={
+              <CheckCircle2
+                size={20}
+              />
             }
           />
 
@@ -667,15 +969,25 @@ export default function GovernmentPage() {
 
         {/* MESSAGE */}
         {message && (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">
+          <div
+            className={`mt-5 rounded-2xl border px-4 py-3 text-sm font-medium shadow-sm ${
+              messageType ===
+              "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : messageType ===
+                  "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-amber-200 bg-amber-50 text-amber-800"
+            }`}
+          >
             {message}
           </div>
         )}
 
         {/* FILTER BAR */}
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-col gap-3 lg:flex-row">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-3">
+            <div className="relative">
               <Search
                 size={18}
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
@@ -685,34 +997,58 @@ export default function GovernmentPage() {
                 type="text"
                 value={search}
                 onChange={(e) =>
-                  setSearch(e.target.value)
+                  setSearch(
+                    e.target.value
+                  )
                 }
                 placeholder="Search farmer, crop, mandi, token..."
                 className="h-12 w-full rounded-xl border border-slate-200 bg-[#F8FAF8] pl-11 pr-4 text-sm font-medium outline-none transition focus:border-[#176B45] focus:ring-2 focus:ring-[#176B45]/10"
               />
             </div>
 
-            <div className="flex gap-2 overflow-x-auto">
+            <div className="flex gap-2 overflow-x-auto pb-1">
               {[
                 ["ALL", "All"],
-                ["PENDING", "Pending"],
-                ["ACCEPTED", "Accepted"],
-                ["DECLINED", "Declined"],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  onClick={() =>
-                    setStatusFilter(value)
-                  }
-                  className={`h-12 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition ${
-                    statusFilter === value
-                      ? "bg-[#176B45] text-white shadow-sm"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+                [
+                  "WAITING_BUYER",
+                  "Waiting Buyer",
+                ],
+                [
+                  "BUYER_ACCEPTED",
+                  "Buyer Accepted",
+                ],
+                [
+                  "GOVT_PENDING",
+                  "Awaiting Govt",
+                ],
+                [
+                  "APPROVED",
+                  "Approved",
+                ],
+                [
+                  "DECLINED",
+                  "Declined",
+                ],
+              ].map(
+                ([value, label]) => (
+                  <button
+                    key={value}
+                    onClick={() =>
+                      setStatusFilter(
+                        value
+                      )
+                    }
+                    className={`h-11 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition ${
+                      statusFilter ===
+                      value
+                        ? "bg-[#176B45] text-white shadow-sm"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                )
+              )}
             </div>
           </div>
         </div>
@@ -725,8 +1061,10 @@ export default function GovernmentPage() {
             </h3>
 
             <p className="mt-1 text-sm text-slate-500">
-              Showing {filteredBookings.length} of{" "}
-              {totalBookings} bookings
+              Showing{" "}
+              {filteredBookings.length}{" "}
+              of {totalBookings}{" "}
+              connected bookings
             </p>
           </div>
         </div>
@@ -734,38 +1072,45 @@ export default function GovernmentPage() {
         {/* LOADING */}
         {loading && (
           <div className="mt-6 grid gap-4">
-            {[1, 2, 3].map((item) => (
-              <div
-                key={item}
-                className="h-64 animate-pulse rounded-3xl border border-slate-200 bg-white"
-              />
-            ))}
+            {[1, 2, 3].map(
+              (item) => (
+                <div
+                  key={item}
+                  className="h-72 animate-pulse rounded-3xl border border-slate-200 bg-white"
+                />
+              )
+            )}
           </div>
         )}
 
         {/* EMPTY */}
         {!loading &&
-          filteredBookings.length === 0 && (
+          filteredBookings.length ===
+            0 && (
             <div className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8F4EE] text-[#176B45]">
-                <Wheat size={28} />
+                <Wheat
+                  size={28}
+                />
               </div>
 
               <h3 className="mt-5 text-lg font-black text-slate-900">
-                No bookings found
+                No matching bookings
               </h3>
 
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                There are no procurement requests
-                matching your current search or
-                status filter.
+                Try changing the search
+                or filter. New farmer
+                bookings will appear here
+                automatically.
               </p>
             </div>
           )}
 
         {/* BOOKINGS */}
         {!loading &&
-          filteredBookings.length > 0 && (
+          filteredBookings.length >
+            0 && (
             <div className="mt-6 grid gap-5">
               {filteredBookings.map(
                 (booking) => (
@@ -790,6 +1135,48 @@ export default function GovernmentPage() {
     </main>
   );
 }
+
+/* -------------------------------------------------------
+   FLOW STEP
+------------------------------------------------------- */
+
+function FlowStep({
+  number,
+  label,
+  active = false,
+}: {
+  number: string;
+  label: string;
+  active?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <div
+        className={`flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black ${
+          active
+            ? "bg-[#176B45] text-white"
+            : "bg-slate-200 text-slate-500"
+        }`}
+      >
+        {number}
+      </div>
+
+      <span
+        className={`text-xs font-bold ${
+          active
+            ? "text-slate-800"
+            : "text-slate-400"
+        }`}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------
+   STAT CARD
+------------------------------------------------------- */
 
 function StatCard({
   title,
@@ -827,6 +1214,10 @@ function StatCard({
   );
 }
 
+/* -------------------------------------------------------
+   BOOKING CARD
+------------------------------------------------------- */
+
 function BookingCard({
   booking,
   actionLoading,
@@ -835,26 +1226,51 @@ function BookingCard({
 }: {
   booking: Booking;
   actionLoading: ActionLoading;
-  onAccept: (booking: Booking) => void;
-  onDecline: (booking: Booking) => void;
+  onAccept: (
+    booking: Booking
+  ) => void;
+  onDecline: (
+    booking: Booking
+  ) => void;
 }) {
-  const status =
-    getGovernmentStatus(booking);
+  const buyerStatus =
+    getBuyerStatus(booking);
+
+  const governmentStatus =
+    getGovernmentStatus(
+      booking
+    );
 
   const isAccepting =
-    actionLoading.id === booking.id &&
-    actionLoading.type === "accept";
+    actionLoading.id ===
+      booking.id &&
+    actionLoading.type ===
+      "accept";
 
   const isDeclining =
-    actionLoading.id === booking.id &&
-    actionLoading.type === "decline";
+    actionLoading.id ===
+      booking.id &&
+    actionLoading.type ===
+      "decline";
 
   const isProcessing =
-    actionLoading.id === booking.id;
+    actionLoading.id ===
+    booking.id;
+
+  const buyerApproved =
+    buyerStatus === "ACCEPTED";
+
+  const governmentApproved =
+    governmentStatus ===
+    "ACCEPTED";
+
+  const governmentDeclined =
+    governmentStatus ===
+    "DECLINED";
 
   return (
     <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
-      {/* CARD TOP */}
+      {/* CARD HEADER */}
       <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
@@ -868,13 +1284,16 @@ function BookingCard({
                   {booking.farmerName}
                 </h4>
 
-                <StatusBadge
-                  status={status}
+                <GovernmentStatusBadge
+                  status={
+                    governmentStatus
+                  }
                 />
               </div>
 
               <p className="mt-1 text-sm text-slate-500">
-                Mobile: {booking.mobile || "—"}
+                Mobile:{" "}
+                {booking.mobile}
               </p>
 
               {booking.farmerId && (
@@ -901,25 +1320,35 @@ function BookingCard({
       {/* DETAILS */}
       <div className="grid gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
         <Detail
-          icon={<Wheat size={17} />}
+          icon={
+            <Wheat size={17} />
+          }
           label="Crop"
           value={booking.crop}
         />
 
         <Detail
-          icon={<Users size={17} />}
+          icon={
+            <Users size={17} />
+          }
           label="Quantity"
           value={`${booking.quantity} ${booking.unit}`}
         />
 
         <Detail
-          icon={<MapPin size={17} />}
+          icon={
+            <MapPin size={17} />
+          }
           label="Mandi"
           value={booking.mandi}
         />
 
         <Detail
-          icon={<CalendarDays size={17} />}
+          icon={
+            <CalendarDays
+              size={17}
+            />
+          }
           label="Booking Date"
           value={formatDate(
             booking.bookingDate
@@ -939,148 +1368,329 @@ function BookingCard({
           value={
             booking.center ||
             booking.city ||
-            "—"
+            "Mandi center"
           }
         />
 
         <MiniDetail
           label="State"
-          value={booking.state || "—"}
+          value={
+            booking.state ||
+            "State registered"
+          }
         />
 
         <MiniDetail
           label="Confirmation"
           value={
-            booking.confirmationCode ||
-            "—"
+            booking.confirmationCode
           }
         />
       </div>
 
-      {/* BUYER INFORMATION */}
-      {(booking.buyerName ||
-        booking.stallNumber ||
-        booking.gateNumber) && (
-        <div className="border-t border-slate-100 px-5 py-5 sm:px-6">
-          <div className="mb-3 flex items-center gap-2">
-            <ShieldCheck
-              size={17}
-              className="text-[#176B45]"
-            />
+      {/* WORKFLOW STATUS */}
+      <div className="border-t border-slate-100 px-5 py-5 sm:px-6">
+        <div className="mb-4 flex items-center gap-2">
+          <ShieldCheck
+            size={18}
+            className="text-[#176B45]"
+          />
 
-            <h5 className="text-sm font-black text-slate-900">
-              Mandi Allocation
-            </h5>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <MiniDetail
-              label="Buyer"
-              value={
-                booking.buyerName ||
-                "Not assigned"
-              }
-            />
-
-            <MiniDetail
-              label="Stall"
-              value={
-                booking.stallNumber ||
-                "Not assigned"
-              }
-            />
-
-            <MiniDetail
-              label="Gate"
-              value={
-                booking.gateNumber ||
-                "Not assigned"
-              }
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ACTIONS */}
-      <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="text-xs text-slate-400">
-          Source:{" "}
-          <span className="font-bold text-slate-500">
-            {booking.source || "IVR"}
-          </span>
+          <h5 className="text-sm font-black text-slate-900">
+            Procurement Approval Flow
+          </h5>
         </div>
 
-        {status === "PENDING" ? (
-          <div className="flex w-full gap-3 sm:w-auto">
-            <button
-              onClick={() =>
-                onDecline(booking)
-              }
-              disabled={isProcessing}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-5 text-sm font-bold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            >
-              {isDeclining ? (
-                <RefreshCw
-                  size={17}
-                  className="animate-spin"
-                />
-              ) : (
-                <XCircle size={17} />
-              )}
-
-              {isDeclining
-                ? "Declining..."
-                : "Decline"}
-            </button>
-
-            <button
-              onClick={() =>
-                onAccept(booking)
-              }
-              disabled={isProcessing}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#176B45] px-5 text-sm font-bold text-white transition hover:bg-[#125638] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            >
-              {isAccepting ? (
-                <RefreshCw
-                  size={17}
-                  className="animate-spin"
-                />
-              ) : (
-                <CheckCircle2 size={17} />
-              )}
-
-              {isAccepting
-                ? "Approving..."
-                : "Approve"}
-            </button>
-          </div>
-        ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {/* BUYER STATUS */}
           <div
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${
-              status === "ACCEPTED"
-                ? "bg-[#E8F4EE] text-[#176B45]"
-                : "bg-red-50 text-red-600"
+            className={`rounded-2xl border p-4 ${
+              buyerApproved
+                ? "border-emerald-200 bg-emerald-50"
+                : "border-amber-200 bg-amber-50"
             }`}
           >
-            {status === "ACCEPTED" ? (
-              <>
-                <CheckCircle2 size={17} />
-                Government Approved
-              </>
-            ) : (
-              <>
-                <XCircle size={17} />
-                Government Declined
-              </>
-            )}
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
+                  Step 1
+                </p>
 
-            <ChevronRight size={15} />
+                <p className="mt-1 text-sm font-black text-slate-900">
+                  Mandi Officer
+                </p>
+              </div>
+
+              {buyerApproved ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-black text-emerald-700">
+                  <CheckCircle2
+                    size={13}
+                  />
+                  ACCEPTED
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-black text-amber-700">
+                  <Clock3
+                    size={13}
+                  />
+                  PENDING
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              <MiniDetail
+                label="Buyer"
+                value={
+                  booking.buyerName ||
+                  "Buyer officer"
+                }
+              />
+
+              <MiniDetail
+                label="Stall"
+                value={
+                  booking.stallNumber ||
+                  "Allocation pending"
+                }
+              />
+
+              <MiniDetail
+                label="Gate"
+                value={
+                  booking.gateNumber ||
+                  "Allocation pending"
+                }
+              />
+            </div>
+          </div>
+
+          {/* GOVERNMENT STATUS */}
+          <div
+            className={`rounded-2xl border p-4 ${
+              governmentApproved
+                ? "border-emerald-200 bg-emerald-50"
+                : governmentDeclined
+                ? "border-red-200 bg-red-50"
+                : "border-slate-200 bg-slate-50"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
+                  Step 2
+                </p>
+
+                <p className="mt-1 text-sm font-black text-slate-900">
+                  Government Verification
+                </p>
+              </div>
+
+              <GovernmentStatusBadge
+                status={
+                  governmentStatus
+                }
+              />
+            </div>
+
+            <div className="mt-3">
+              <MiniDetail
+                label="Officer"
+                value={
+                  booking.governmentName ||
+                  "Government verification"
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* VALUE */}
+      <div className="grid gap-3 border-t border-slate-100 px-5 py-4 sm:grid-cols-2 sm:px-6">
+        <div className="rounded-2xl bg-[#F8FAF8] p-4">
+          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+            Mandi Price
+          </p>
+
+          <p className="mt-1 text-base font-black text-slate-800">
+            {Number(
+              booking.mandiPrice || 0
+            )
+              ? `₹${Number(
+                  booking.mandiPrice
+                ).toLocaleString(
+                  "en-IN"
+                )}/Qtl`
+              : "Price under review"}
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-[#FFF9EA] p-4">
+          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+            Estimated Procurement Value
+          </p>
+
+          <p className="mt-1 text-base font-black text-[#9A6800]">
+            {formatMoney(
+              booking.estimatedValue
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* ACTIONS */}
+      <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-5 sm:px-6">
+        {!buyerApproved &&
+          governmentStatus ===
+            "PENDING" && (
+            <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <Clock3
+                size={18}
+                className="shrink-0 text-amber-600"
+              />
+
+              <div>
+                <p className="text-sm font-black text-amber-800">
+                  Waiting for Buyer approval
+                </p>
+
+                <p className="mt-0.5 text-xs text-amber-700">
+                  The Mandi Officer must
+                  accept this booking before
+                  Government verification.
+                </p>
+              </div>
+            </div>
+          )}
+
+        {buyerApproved &&
+          governmentStatus ===
+            "PENDING" && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-black text-slate-900">
+                  Ready for Government
+                  verification
+                </p>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  Buyer has accepted this
+                  farmer booking.
+                </p>
+              </div>
+
+              <div className="flex w-full gap-3 sm:w-auto">
+                <button
+                  onClick={() =>
+                    onDecline(booking)
+                  }
+                  disabled={
+                    isProcessing
+                  }
+                  className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-5 text-sm font-bold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                >
+                  {isDeclining ? (
+                    <RefreshCw
+                      size={17}
+                      className="animate-spin"
+                    />
+                  ) : (
+                    <XCircle
+                      size={17}
+                    />
+                  )}
+
+                  {isDeclining
+                    ? "Declining..."
+                    : "Decline"}
+                </button>
+
+                <button
+                  onClick={() =>
+                    onAccept(booking)
+                  }
+                  disabled={
+                    isProcessing
+                  }
+                  className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#176B45] px-5 text-sm font-bold text-white transition hover:bg-[#125638] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                >
+                  {isAccepting ? (
+                    <RefreshCw
+                      size={17}
+                      className="animate-spin"
+                    />
+                  ) : (
+                    <CheckCircle2
+                      size={17}
+                    />
+                  )}
+
+                  {isAccepting
+                    ? "Approving..."
+                    : "Approve"}
+                </button>
+              </div>
+            </div>
+          )}
+
+        {governmentApproved && (
+          <div className="flex items-center gap-3 rounded-2xl bg-[#E8F4EE] px-4 py-3 text-sm font-bold text-[#176B45]">
+            <CheckCircle2
+              size={19}
+            />
+
+            <div>
+              <p>
+                Government Approved
+              </p>
+
+              <p className="mt-0.5 text-xs font-medium text-[#176B45]/70">
+                This booking can proceed to
+                the next procurement stage.
+              </p>
+            </div>
           </div>
         )}
+
+        {governmentDeclined && (
+          <div className="flex items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-600">
+            <XCircle size={19} />
+
+            <div>
+              <p>
+                Government Declined
+              </p>
+
+              <p className="mt-0.5 text-xs font-medium text-red-500">
+                This procurement request was
+                not approved.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-xs text-slate-400">
+          <span>
+            Source:{" "}
+            <span className="font-bold text-slate-500">
+              {booking.source ||
+                "IVR"}
+            </span>
+          </span>
+
+          <span className="font-semibold">
+            Token: {booking.token}
+          </span>
+        </div>
       </div>
     </article>
   );
 }
+
+/* -------------------------------------------------------
+   DETAIL
+------------------------------------------------------- */
 
 function Detail({
   icon,
@@ -1108,6 +1718,10 @@ function Detail({
   );
 }
 
+/* -------------------------------------------------------
+   MINI DETAIL
+------------------------------------------------------- */
+
 function MiniDetail({
   label,
   value,
@@ -1128,7 +1742,11 @@ function MiniDetail({
   );
 }
 
-function StatusBadge({
+/* -------------------------------------------------------
+   GOVERNMENT STATUS BADGE
+------------------------------------------------------- */
+
+function GovernmentStatusBadge({
   status,
 }: {
   status: string;
@@ -1136,8 +1754,10 @@ function StatusBadge({
   if (status === "ACCEPTED") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F4EE] px-2.5 py-1 text-[11px] font-black text-[#176B45]">
-        <CheckCircle2 size={12} />
-        ACCEPTED
+        <CheckCircle2
+          size={12}
+        />
+        APPROVED
       </span>
     );
   }

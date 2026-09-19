@@ -6,11 +6,6 @@ const router = express.Router();
 /* =========================================================
    BUYER — GET ALL BOOKINGS
    GET /api/buyer/bookings
-
-   Shows:
-   - PENDING
-   - ACCEPTED
-   - DECLINED
 ========================================================= */
 
 router.get("/bookings", async (req, res) => {
@@ -162,7 +157,7 @@ router.patch("/bookings/:id/decline", async (req, res) => {
    GOVERNMENT — GET ALL BOOKINGS
    GET /api/buyer/government/bookings
 
-   Government sees ALL procurement bookings.
+   Government sees the SAME booking records used by Buyer.
 ========================================================= */
 
 router.get("/government/bookings", async (req, res) => {
@@ -196,13 +191,8 @@ router.get("/government/bookings", async (req, res) => {
    GOVERNMENT — ACCEPT BOOKING
    PATCH /api/buyer/government/bookings/:id/accept
 
-   Saves:
-   - government status
-   - government officer name
-   - government officer mobile
-   - government officer role
-   - stall number
-   - gate number
+   IMPORTANT:
+   Government can approve ONLY after Buyer accepts.
 ========================================================= */
 
 router.patch(
@@ -214,9 +204,7 @@ router.patch(
             const {
                 governmentName,
                 governmentMobile,
-                governmentRole,
-                stallNumber,
-                gateNumber
+                governmentRole
             } = req.body;
 
             if (
@@ -230,38 +218,52 @@ router.patch(
                 });
             }
 
-            const result = await pool.query(
+            // Check buyer approval first
+            const existing = await pool.query(
                 `
-                UPDATE bookings
-                SET
-                    government_status = 'ACCEPTED',
-                    status = 'ACCEPTED',
-                    government_name = $1,
-                    stall_number = $4,
-                    gate_number = $5
-                WHERE id = $6
-                RETURNING *
+                SELECT *
+                FROM bookings
+                WHERE id = $1
                 `,
-                [
-                    governmentName,
-                    governmentMobile,
-                    governmentRole,
-                    stallNumber || null,
-                    gateNumber || null,
-                    id
-                ]
+                [id]
             );
 
-            if (result.rows.length === 0) {
+            if (existing.rows.length === 0) {
                 return res.status(404).json({
                     success: false,
                     message: "Booking not found."
                 });
             }
 
+            const booking = existing.rows[0];
+
+            if (booking.buyer_status !== "ACCEPTED") {
+                return res.status(400).json({
+                    success: false,
+                    message:
+                        "Government approval is allowed only after Buyer accepts the booking."
+                });
+            }
+
+            const result = await pool.query(
+                `
+                UPDATE bookings
+                SET
+                    government_status = 'ACCEPTED',
+                    status = 'ACCEPTED',
+                    government_name = $1
+                WHERE id = $2
+                RETURNING *
+                `,
+                [
+                    governmentName,
+                    id
+                ]
+            );
+
             return res.status(200).json({
                 success: true,
-                message: "Government booking accepted successfully.",
+                message: "Government booking approved successfully.",
                 booking: result.rows[0]
             });
 
@@ -273,7 +275,8 @@ router.patch(
 
             return res.status(500).json({
                 success: false,
-                message: "Server error while accepting government booking."
+                message:
+                    "Server error while approving government booking."
             });
         }
     }
@@ -291,6 +294,33 @@ router.patch(
         try {
             const { id } = req.params;
 
+            // Check booking
+            const existing = await pool.query(
+                `
+                SELECT *
+                FROM bookings
+                WHERE id = $1
+                `,
+                [id]
+            );
+
+            if (existing.rows.length === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Booking not found."
+                });
+            }
+
+            // Government should only review
+            // bookings accepted by Buyer.
+            if (existing.rows[0].buyer_status !== "ACCEPTED") {
+                return res.status(400).json({
+                    success: false,
+                    message:
+                        "Government can review a booking only after Buyer accepts it."
+                });
+            }
+
             const result = await pool.query(
                 `
                 UPDATE bookings
@@ -302,13 +332,6 @@ router.patch(
                 `,
                 [id]
             );
-
-            if (result.rows.length === 0) {
-                return res.status(404).json({
-                    success: false,
-                    message: "Booking not found."
-                });
-            }
 
             return res.status(200).json({
                 success: true,
@@ -324,7 +347,8 @@ router.patch(
 
             return res.status(500).json({
                 success: false,
-                message: "Server error while declining government booking."
+                message:
+                    "Server error while declining government booking."
             });
         }
     }
