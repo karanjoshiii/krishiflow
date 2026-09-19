@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import {
+  FormEvent,
+  ReactNode,
+  useState,
+} from "react";
 
 import {
   ArrowLeft,
@@ -27,49 +31,101 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
   "https://krishiflow-backend.onrender.com";
 
-type Role = "FARMER" | "BUYER" | "GOVT_OFFICER";
+type Role =
+  | "FARMER"
+  | "BUYER"
+  | "GOVT_OFFICER";
 
-type RegistrationStep = "DETAILS" | "OTP";
+type RegistrationStep =
+  | "DETAILS"
+  | "OTP";
 
 export default function RegisterPage() {
-  const [role, setRole] = useState<Role>("FARMER");
+  const [role, setRole] =
+    useState<Role>("FARMER");
 
   const [step, setStep] =
     useState<RegistrationStep>("DETAILS");
 
-  // Basic details
-  const [name, setName] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [email, setEmail] = useState("");
+  // =========================================================
+  // BASIC DETAILS
+  // =========================================================
 
-  // Farmer details
-  const [state, setState] = useState("");
-  const [district, setDistrict] = useState("");
-  const [village, setVillage] = useState("");
-  const [farmerId, setFarmerId] = useState("");
+  const [name, setName] =
+    useState("");
 
-  // Buyer details
-  const [mandiName, setMandiName] = useState("");
-  const [mandiLocation, setMandiLocation] = useState("");
-  const [employeeId, setEmployeeId] = useState("");
+  const [mobile, setMobile] =
+    useState("");
 
-  // Government details
-  const [department, setDepartment] = useState("");
-  const [designation, setDesignation] = useState("");
+  const [email, setEmail] =
+    useState("");
 
-  // Password
-  const [password, setPassword] = useState("");
+  // =========================================================
+  // FARMER DETAILS
+  // =========================================================
+
+  const [state, setState] =
+    useState("");
+
+  const [district, setDistrict] =
+    useState("");
+
+  const [village, setVillage] =
+    useState("");
+
+  const [farmerId, setFarmerId] =
+    useState("");
+
+  // =========================================================
+  // BUYER DETAILS
+  // =========================================================
+
+  const [mandiName, setMandiName] =
+    useState("");
+
+  const [mandiLocation, setMandiLocation] =
+    useState("");
+
+  const [employeeId, setEmployeeId] =
+    useState("");
+
+  // =========================================================
+  // GOVERNMENT DETAILS
+  // =========================================================
+
+  const [department, setDepartment] =
+    useState("");
+
+  const [designation, setDesignation] =
+    useState("");
+
+  // =========================================================
+  // PASSWORD
+  // =========================================================
+
+  const [password, setPassword] =
+    useState("");
+
   const [confirmPassword, setConfirmPassword] =
     useState("");
 
+  // =========================================================
   // OTP
-  const [otp, setOtp] = useState("");
+  // =========================================================
+
+  const [otp, setOtp] =
+    useState("");
+
   const [registrationId, setRegistrationId] =
     useState("");
 
-  // Development only
+  // Development/demo only
   const [developmentOtp, setDevelopmentOtp] =
     useState("");
+
+  // =========================================================
+  // UI STATE
+  // =========================================================
 
   const [showPassword, setShowPassword] =
     useState(false);
@@ -77,17 +133,21 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] =
     useState(false);
 
-  const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
+  const [loading, setLoading] =
+    useState(false);
 
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [resending, setResending] =
+    useState(false);
 
-  /*
-  ========================================================
-  CHANGE ROLE
-  ========================================================
-  */
+  const [error, setError] =
+    useState("");
+
+  const [success, setSuccess] =
+    useState("");
+
+  // =========================================================
+  // CHANGE ROLE
+  // =========================================================
 
   function changeRole(newRole: Role) {
     setRole(newRole);
@@ -95,11 +155,9 @@ export default function RegisterPage() {
     setSuccess("");
   }
 
-  /*
-  ========================================================
-  VALIDATE REGISTRATION
-  ========================================================
-  */
+  // =========================================================
+  // VALIDATE DETAILS
+  // =========================================================
 
   function validateDetails() {
     if (!name.trim()) {
@@ -127,11 +185,9 @@ export default function RegisterPage() {
       return "Passwords do not match.";
     }
 
-    /*
-    --------------------------------------------------------
-    FARMER
-    --------------------------------------------------------
-    */
+    // =======================================================
+    // FARMER
+    // =======================================================
 
     if (role === "FARMER") {
       if (!state.trim()) {
@@ -151,11 +207,9 @@ export default function RegisterPage() {
       }
     }
 
-    /*
-    --------------------------------------------------------
-    BUYER
-    --------------------------------------------------------
-    */
+    // =======================================================
+    // BUYER
+    // =======================================================
 
     if (role === "BUYER") {
       if (!mandiName.trim()) {
@@ -171,11 +225,9 @@ export default function RegisterPage() {
       }
     }
 
-    /*
-    --------------------------------------------------------
-    GOVERNMENT OFFICER
-    --------------------------------------------------------
-    */
+    // =======================================================
+    // GOVERNMENT OFFICER
+    // =======================================================
 
     if (role === "GOVT_OFFICER") {
       if (!department.trim()) {
@@ -194,11 +246,9 @@ export default function RegisterPage() {
     return "";
   }
 
-  /*
-  ========================================================
-  START REGISTRATION
-  ========================================================
-  */
+  // =========================================================
+  // START REGISTRATION
+  // =========================================================
 
   async function handleRegister(
     event: FormEvent<HTMLFormElement>
@@ -223,17 +273,27 @@ export default function RegisterPage() {
         `${API_URL}/api/auth/register`,
         {
           method: "POST",
+
           headers: {
             "Content-Type": "application/json",
           },
+
           body: JSON.stringify({
             name: name.trim(),
+
             mobile: mobile.trim(),
-            email: email.trim() || undefined,
+
+            email:
+              email.trim() || null,
+
             password,
+
             role,
 
-            // Farmer
+            // =================================================
+            // FARMER DETAILS
+            // =================================================
+
             state:
               role === "FARMER"
                 ? state.trim()
@@ -254,7 +314,10 @@ export default function RegisterPage() {
                 ? farmerId.trim()
                 : undefined,
 
-            // Buyer
+            // =================================================
+            // BUYER DETAILS
+            // =================================================
+
             mandiName:
               role === "BUYER"
                 ? mandiName.trim()
@@ -265,13 +328,20 @@ export default function RegisterPage() {
                 ? mandiLocation.trim()
                 : undefined,
 
+            // =================================================
+            // OFFICIAL ID
+            // =================================================
+
             employeeId:
               role === "BUYER" ||
               role === "GOVT_OFFICER"
                 ? employeeId.trim()
                 : undefined,
 
-            // Government
+            // =================================================
+            // GOVERNMENT DETAILS
+            // =================================================
+
             department:
               role === "GOVT_OFFICER"
                 ? department.trim()
@@ -317,31 +387,42 @@ export default function RegisterPage() {
         );
       }
 
-      /*
-      ------------------------------------------------------
-      SAVE REGISTRATION SESSION
-      ------------------------------------------------------
-      */
+      // =======================================================
+      // SAVE REGISTRATION SESSION
+      // =======================================================
+
+      if (!data.registrationId) {
+        throw new Error(
+          "Registration session was not created by the server."
+        );
+      }
 
       setRegistrationId(
-        data.registrationId || ""
+        String(data.registrationId)
       );
 
-      /*
-      Development OTP is returned by the backend
-      only while NODE_ENV is not production.
-      */
+      // =======================================================
+      // DEVELOPMENT OTP
+      // =======================================================
 
       if (data.developmentOtp) {
         setDevelopmentOtp(
           String(data.developmentOtp)
         );
+      } else {
+        setDevelopmentOtp("");
       }
+
+      // =======================================================
+      // OPEN OTP SCREEN
+      // =======================================================
+
+      setOtp("");
 
       setStep("OTP");
 
       setSuccess(
-        `OTP verification required for ${mobile}.`
+        `A verification OTP has been sent to +91 ${mobile}.`
       );
     } catch (error) {
       console.error(
@@ -369,11 +450,9 @@ export default function RegisterPage() {
     }
   }
 
-  /*
-  ========================================================
-  VERIFY OTP
-  ========================================================
-  */
+  // =========================================================
+  // VERIFY OTP
+  // =========================================================
 
   async function handleVerifyOTP(
     event: FormEvent<HTMLFormElement>
@@ -385,7 +464,7 @@ export default function RegisterPage() {
 
     if (!registrationId) {
       setError(
-        "Registration session is missing. Please start again."
+        "Registration session is missing. Please start registration again."
       );
       return;
     }
@@ -404,9 +483,12 @@ export default function RegisterPage() {
         `${API_URL}/api/auth/verify-registration`,
         {
           method: "POST",
+
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
+
           body: JSON.stringify({
             registrationId,
             otp,
@@ -444,6 +526,10 @@ export default function RegisterPage() {
             "OTP verification failed."
         );
       }
+
+      // =====================================================
+      // SUCCESS
+      // =====================================================
 
       setSuccess(
         "Mobile number verified! Your Krishiflow account has been created."
@@ -483,11 +569,9 @@ export default function RegisterPage() {
     }
   }
 
-  /*
-  ========================================================
-  RESEND OTP
-  ========================================================
-  */
+  // =========================================================
+  // RESEND OTP
+  // =========================================================
 
   async function handleResendOTP() {
     if (!registrationId) {
@@ -507,17 +591,41 @@ export default function RegisterPage() {
         `${API_URL}/api/auth/resend-registration-otp`,
         {
           method: "POST",
+
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
+
           body: JSON.stringify({
             registrationId,
           }),
         }
       );
 
-      const data =
-        await response.json();
+      const contentType =
+        response.headers.get(
+          "content-type"
+        ) || "";
+
+      let data: any = {};
+
+      if (
+        contentType.includes(
+          "application/json"
+        )
+      ) {
+        data = await response.json();
+      } else {
+        const text =
+          await response.text();
+
+        data = {
+          message:
+            text ||
+            "Unexpected server response.",
+        };
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -532,8 +640,10 @@ export default function RegisterPage() {
         );
       }
 
+      setOtp("");
+
       setSuccess(
-        "A new OTP has been generated."
+        "A new OTP has been generated and sent to your mobile."
       );
     } catch (error) {
       console.error(
@@ -551,17 +661,21 @@ export default function RegisterPage() {
     }
   }
 
-  /*
-  ========================================================
-  BACK TO DETAILS
-  ========================================================
-  */
+  // =========================================================
+  // BACK TO DETAILS
+  // =========================================================
 
   function backToDetails() {
     setStep("DETAILS");
+
     setOtp("");
+
     setDevelopmentOtp("");
+
+    setRegistrationId("");
+
     setError("");
+
     setSuccess("");
   }
 
@@ -619,16 +733,18 @@ export default function RegisterPage() {
                 <br />
                 Verified users.
                 <br />
+
                 <span className="text-emerald-400">
                   Faster mandi.
                 </span>
               </h2>
 
               <p className="mt-7 max-w-lg text-base leading-7 text-emerald-100/60">
-                Create your Krishiflow account with
-                role-specific information and mobile
-                verification for a safer agricultural
-                procurement experience.
+                Create your Krishiflow account
+                with role-specific information
+                and mobile verification for a
+                safer agricultural procurement
+                experience.
               </p>
 
               {/* BENEFITS */}
@@ -636,19 +752,25 @@ export default function RegisterPage() {
               <div className="mt-10 space-y-4">
 
                 <Benefit
-                  icon={<BadgeCheck size={19} />}
+                  icon={
+                    <BadgeCheck size={19} />
+                  }
                   title="Verified mobile access"
                   text="Your account is created only after mobile OTP verification."
                 />
 
                 <Benefit
-                  icon={<ShieldCheck size={19} />}
+                  icon={
+                    <ShieldCheck size={19} />
+                  }
                   title="Role-based registration"
                   text="Farmers, mandi buyers and government officers provide relevant details."
                 />
 
                 <Benefit
-                  icon={<Landmark size={19} />}
+                  icon={
+                    <Landmark size={19} />
+                  }
                   title="Controlled access"
                   text="Buyer and government accounts can follow additional approval procedures."
                 />
@@ -659,6 +781,7 @@ export default function RegisterPage() {
             <p className="text-xs text-emerald-100/30">
               Krishiflow • Smart agricultural procurement
             </p>
+
           </div>
         </section>
 
@@ -673,7 +796,6 @@ export default function RegisterPage() {
             {/* MOBILE LOGO */}
 
             <div className="mb-8 lg:hidden">
-
               <Link
                 href="/"
                 className="flex items-center gap-3"
@@ -757,8 +879,12 @@ export default function RegisterPage() {
                     <div className="grid grid-cols-3 gap-2">
 
                       <RoleButton
-                        active={role === "FARMER"}
-                        icon={<Sprout size={20} />}
+                        active={
+                          role === "FARMER"
+                        }
+                        icon={
+                          <Sprout size={20} />
+                        }
                         title="Farmer"
                         onClick={() =>
                           changeRole("FARMER")
@@ -766,8 +892,12 @@ export default function RegisterPage() {
                       />
 
                       <RoleButton
-                        active={role === "BUYER"}
-                        icon={<Users size={20} />}
+                        active={
+                          role === "BUYER"
+                        }
+                        icon={
+                          <Users size={20} />
+                        }
                         title="Mandi Buyer"
                         onClick={() =>
                           changeRole("BUYER")
@@ -776,9 +906,12 @@ export default function RegisterPage() {
 
                       <RoleButton
                         active={
-                          role === "GOVT_OFFICER"
+                          role ===
+                          "GOVT_OFFICER"
                         }
-                        icon={<Landmark size={20} />}
+                        icon={
+                          <Landmark size={20} />
+                        }
                         title="Govt. Officer"
                         onClick={() =>
                           changeRole(
@@ -843,7 +976,9 @@ export default function RegisterPage() {
 
                   <InputField
                     label="Full name"
-                    icon={<UserRound size={18} />}
+                    icon={
+                      <UserRound size={18} />
+                    }
                     type="text"
                     placeholder="Enter your full name"
                     value={name}
@@ -855,7 +990,9 @@ export default function RegisterPage() {
 
                   <InputField
                     label="Mobile number"
-                    icon={<Phone size={18} />}
+                    icon={
+                      <Phone size={18} />
+                    }
                     type="tel"
                     inputMode="numeric"
                     maxLength={10}
@@ -886,7 +1023,9 @@ export default function RegisterPage() {
                         </span>
                       </>
                     }
-                    icon={<Mail size={18} />}
+                    icon={
+                      <Mail size={18} />
+                    }
                     type="email"
                     placeholder={
                       role === "FARMER"
@@ -913,14 +1052,16 @@ export default function RegisterPage() {
                         </p>
 
                         <p className="mt-1 text-xs text-slate-500">
-                          These details help identify your
-                          agricultural profile.
+                          These details help identify
+                          your agricultural profile.
                         </p>
                       </div>
 
                       <InputField
                         label="State"
-                        icon={<MapPin size={18} />}
+                        icon={
+                          <MapPin size={18} />
+                        }
                         type="text"
                         placeholder="Enter your state"
                         value={state}
@@ -932,7 +1073,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="District"
-                        icon={<MapPin size={18} />}
+                        icon={
+                          <MapPin size={18} />
+                        }
                         type="text"
                         placeholder="Enter your district"
                         value={district}
@@ -944,7 +1087,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Village"
-                        icon={<MapPin size={18} />}
+                        icon={
+                          <MapPin size={18} />
+                        }
                         type="text"
                         placeholder="Enter your village"
                         value={village}
@@ -956,7 +1101,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Farmer ID"
-                        icon={<BadgeCheck size={18} />}
+                        icon={
+                          <BadgeCheck size={18} />
+                        }
                         type="text"
                         placeholder="Enter your Farmer ID"
                         value={farmerId}
@@ -982,14 +1129,16 @@ export default function RegisterPage() {
                         </p>
 
                         <p className="mt-1 text-xs text-slate-500">
-                          Official mandi information is required
-                          for buyer access.
+                          Official mandi information is
+                          required for buyer access.
                         </p>
                       </div>
 
                       <InputField
                         label="Mandi name"
-                        icon={<Building2 size={18} />}
+                        icon={
+                          <Building2 size={18} />
+                        }
                         type="text"
                         placeholder="Enter mandi name"
                         value={mandiName}
@@ -1001,7 +1150,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Mandi location"
-                        icon={<MapPin size={18} />}
+                        icon={
+                          <MapPin size={18} />
+                        }
                         type="text"
                         placeholder="City / District"
                         value={mandiLocation}
@@ -1013,7 +1164,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Employee / Officer ID"
-                        icon={<BadgeCheck size={18} />}
+                        icon={
+                          <BadgeCheck size={18} />
+                        }
                         type="text"
                         placeholder="Enter official ID"
                         value={employeeId}
@@ -1024,13 +1177,11 @@ export default function RegisterPage() {
                       />
 
                       <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
-
                         <p className="text-xs font-semibold leading-5 text-amber-800">
-                          Buyer accounts may require additional
-                          authority approval before accessing
-                          mandi operations.
+                          Buyer accounts may require
+                          additional authority approval
+                          before accessing mandi operations.
                         </p>
-
                       </div>
 
                     </div>
@@ -1056,7 +1207,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Department"
-                        icon={<Landmark size={18} />}
+                        icon={
+                          <Landmark size={18} />
+                        }
                         type="text"
                         placeholder="Enter department"
                         value={department}
@@ -1068,7 +1221,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Designation"
-                        icon={<UserRound size={18} />}
+                        icon={
+                          <UserRound size={18} />
+                        }
                         type="text"
                         placeholder="Enter designation"
                         value={designation}
@@ -1080,7 +1235,9 @@ export default function RegisterPage() {
 
                       <InputField
                         label="Employee / Officer ID"
-                        icon={<BadgeCheck size={18} />}
+                        icon={
+                          <BadgeCheck size={18} />
+                        }
                         type="text"
                         placeholder="Enter official ID"
                         value={employeeId}
@@ -1091,12 +1248,10 @@ export default function RegisterPage() {
                       />
 
                       <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
-
                         <p className="text-xs font-semibold leading-5 text-amber-800">
-                          Government officer accounts may require
-                          additional authority approval.
+                          Government officer accounts may
+                          require additional authority approval.
                         </p>
-
                       </div>
 
                     </div>
@@ -1183,9 +1338,7 @@ export default function RegisterPage() {
                             ? "text"
                             : "password"
                         }
-                        value={
-                          confirmPassword
-                        }
+                        value={confirmPassword}
                         onChange={(e) => {
                           setConfirmPassword(
                             e.target.value
@@ -1231,14 +1384,12 @@ export default function RegisterPage() {
 
                   {success && (
                     <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-5 text-emerald-700">
-
                       <Check
                         size={18}
                         className="mt-0.5 shrink-0"
                       />
 
                       {success}
-
                     </div>
                   )}
 
@@ -1255,11 +1406,13 @@ export default function RegisterPage() {
                     {loading ? (
                       <>
                         <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+
                         Sending verification OTP...
                       </>
                     ) : (
                       <>
                         Continue to verification
+
                         <ArrowRight
                           size={18}
                           className="transition group-hover:translate-x-1"
@@ -1305,7 +1458,6 @@ export default function RegisterPage() {
                       </div>
 
                     </div>
-
                   </div>
 
                   {/* OTP INPUT */}
@@ -1328,6 +1480,7 @@ export default function RegisterPage() {
                             .replace(/\D/g, "")
                             .slice(0, 6)
                         );
+
                         setError("");
                       }}
                       placeholder="000000"
@@ -1363,15 +1516,16 @@ export default function RegisterPage() {
                           </p>
 
                           <p className="mt-1 text-xs leading-5 text-amber-800/70">
-                            This is displayed only for development
-                            testing. In production, the OTP will be
-                            delivered through an SMS provider.
+                            This OTP is displayed only
+                            for development testing.
+                            In production, it should
+                            be delivered through an SMS
+                            provider.
                           </p>
 
                         </div>
 
                       </div>
-
                     </div>
                   )}
 
@@ -1402,18 +1556,23 @@ export default function RegisterPage() {
 
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={
+                      loading ||
+                      otp.length !== 6
+                    }
                     className="group flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
 
                     {loading ? (
                       <>
                         <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+
                         Verifying...
                       </>
                     ) : (
                       <>
                         Verify & Create Account
+
                         <ArrowRight
                           size={18}
                           className="transition group-hover:translate-x-1"
@@ -1454,8 +1613,11 @@ export default function RegisterPage() {
                     onClick={backToDetails}
                     className="flex w-full items-center justify-center gap-2 text-sm font-semibold text-slate-500 hover:text-emerald-700"
                   >
+
                     <ArrowLeft size={16} />
+
                     Edit registration details
+
                   </button>
 
                 </form>
@@ -1485,12 +1647,10 @@ export default function RegisterPage() {
             {/* SECURITY */}
 
             <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-slate-400">
-
               <ShieldCheck size={15} />
 
-              Mobile verification protects your account from
-              unverified registrations.
-
+              Mobile verification protects your
+              account from unverified registrations.
             </div>
 
           </div>
@@ -1499,7 +1659,6 @@ export default function RegisterPage() {
     </main>
   );
 }
-
 
 /*
 ============================================================
@@ -1514,7 +1673,7 @@ function RoleButton({
   onClick,
 }: {
   active: boolean;
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
   onClick: () => void;
 }) {
@@ -1546,7 +1705,6 @@ function RoleButton({
   );
 }
 
-
 /*
 ============================================================
 INPUT FIELD
@@ -1563,8 +1721,8 @@ function InputField({
   inputMode,
   maxLength,
 }: {
-  label: React.ReactNode;
-  icon: React.ReactNode;
+  label: ReactNode;
+  icon: ReactNode;
   type: string;
   placeholder: string;
   value: string;
@@ -1608,7 +1766,6 @@ function InputField({
   );
 }
 
-
 /*
 ============================================================
 BENEFIT
@@ -1620,7 +1777,7 @@ function Benefit({
   title,
   text,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
   text: string;
 }) {
@@ -1642,6 +1799,7 @@ function Benefit({
         </p>
 
       </div>
+
     </div>
   );
 }
