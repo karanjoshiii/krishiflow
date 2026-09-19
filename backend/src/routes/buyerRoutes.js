@@ -10,14 +10,12 @@ const router = express.Router();
 
 router.get("/bookings", async (req, res) => {
     try {
-        const result = await pool.query(
-            `
+        const result = await pool.query(`
             SELECT *
             FROM bookings
             WHERE buyer_status IN ('PENDING', 'ACCEPTED', 'DECLINED')
             ORDER BY created_at DESC
-            `
-        );
+        `);
 
         return res.status(200).json({
             success: true,
@@ -156,19 +154,15 @@ router.patch("/bookings/:id/decline", async (req, res) => {
 /* =========================================================
    GOVERNMENT — GET ALL BOOKINGS
    GET /api/buyer/government/bookings
-
-   Government sees the SAME booking records used by Buyer.
 ========================================================= */
 
 router.get("/government/bookings", async (req, res) => {
     try {
-        const result = await pool.query(
-            `
+        const result = await pool.query(`
             SELECT *
             FROM bookings
             ORDER BY created_at DESC
-            `
-        );
+        `);
 
         return res.status(200).json({
             success: true,
@@ -191,8 +185,8 @@ router.get("/government/bookings", async (req, res) => {
    GOVERNMENT — ACCEPT BOOKING
    PATCH /api/buyer/government/bookings/:id/accept
 
-   IMPORTANT:
-   Government can approve ONLY after Buyer accepts.
+   Government does NOT require officer details.
+   Buyer must approve first.
 ========================================================= */
 
 router.patch(
@@ -201,24 +195,7 @@ router.patch(
         try {
             const { id } = req.params;
 
-            const {
-                governmentName,
-                governmentMobile,
-                governmentRole
-            } = req.body;
-
-            if (
-                !governmentName ||
-                !governmentMobile ||
-                !governmentRole
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Government officer details are required."
-                });
-            }
-
-            // Check buyer approval first
+            // Check booking
             const existing = await pool.query(
                 `
                 SELECT *
@@ -237,6 +214,7 @@ router.patch(
 
             const booking = existing.rows[0];
 
+            // Buyer must approve first
             if (booking.buyer_status !== "ACCEPTED") {
                 return res.status(400).json({
                     success: false,
@@ -245,25 +223,22 @@ router.patch(
                 });
             }
 
+            // Government approval
             const result = await pool.query(
                 `
                 UPDATE bookings
                 SET
                     government_status = 'ACCEPTED',
-                    status = 'ACCEPTED',
-                    government_name = $1
-                WHERE id = $2
+                    status = 'ACCEPTED'
+                WHERE id = $1
                 RETURNING *
                 `,
-                [
-                    governmentName,
-                    id
-                ]
+                [id]
             );
 
             return res.status(200).json({
                 success: true,
-                message: "Government booking approved successfully.",
+                message: "Government approval completed successfully.",
                 booking: result.rows[0]
             });
 
@@ -286,6 +261,8 @@ router.patch(
 /* =========================================================
    GOVERNMENT — DECLINE BOOKING
    PATCH /api/buyer/government/bookings/:id/decline
+
+   Buyer must approve first.
 ========================================================= */
 
 router.patch(
@@ -294,7 +271,6 @@ router.patch(
         try {
             const { id } = req.params;
 
-            // Check booking
             const existing = await pool.query(
                 `
                 SELECT *
@@ -311,9 +287,10 @@ router.patch(
                 });
             }
 
-            // Government should only review
-            // bookings accepted by Buyer.
-            if (existing.rows[0].buyer_status !== "ACCEPTED") {
+            const booking = existing.rows[0];
+
+            // Buyer must approve first
+            if (booking.buyer_status !== "ACCEPTED") {
                 return res.status(400).json({
                     success: false,
                     message:
