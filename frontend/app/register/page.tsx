@@ -18,7 +18,9 @@ import {
   Users,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "https://krishiflow-backend.onrender.com";
 
 type Role = "FARMER" | "BUYER" | "GOVT_OFFICER";
 
@@ -44,18 +46,24 @@ export default function RegisterPage() {
     setError("");
     setSuccess("");
 
-    // Basic validation
+    // -----------------------------
+    // BASIC VALIDATION
+    // -----------------------------
+
     if (!name.trim()) {
       setError("Please enter your full name.");
       return;
     }
 
-    if (!/^\d{10}$/.test(mobile)) {
-      setError("Please enter a valid 10-digit mobile number.");
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      setError("Please enter a valid 10-digit Indian mobile number.");
       return;
     }
 
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (
+      email.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -73,49 +81,83 @@ export default function RegisterPage() {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        `${API_URL}/api/auth/register`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name: name.trim(),
-            mobile,
-            email: email.trim() || undefined,
-            password,
-            role,
-          }),
-        }
-      );
+      console.log("Krishiflow API:", API_URL);
+      console.log("Registration role:", role);
 
-      const data = await response.json();
+      // -----------------------------
+      // REGISTER USER
+      // -----------------------------
+
+      const response = await fetch(`${API_URL}/api/auth/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          mobile: mobile.trim(),
+          email: email.trim() || undefined,
+          password,
+          role,
+        }),
+      });
+
+      // -----------------------------
+      // READ RESPONSE SAFELY
+      // -----------------------------
+
+      const contentType = response.headers.get("content-type") || "";
+
+      let data: any = {};
+
+      if (contentType.includes("application/json")) {
+        data = await response.json();
+      } else {
+        const text = await response.text();
+
+        data = {
+          message: text || "Unexpected server response.",
+        };
+      }
+
+      // -----------------------------
+      // BACKEND ERROR
+      // -----------------------------
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Registration failed."
+          data?.message ||
+            data?.error ||
+            `Registration failed with status ${response.status}.`
         );
       }
+
+      // -----------------------------
+      // SUCCESS
+      // -----------------------------
 
       setSuccess(
         "Registration successful! Redirecting you to login..."
       );
 
-      // Clear password fields
       setPassword("");
       setConfirmPassword("");
 
-      // Redirect to login
       setTimeout(() => {
         window.location.href = "/login";
       }, 1500);
     } catch (error) {
-      if (error instanceof Error) {
+      console.error("Krishiflow registration error:", error);
+
+      if (error instanceof TypeError) {
+        setError(
+          "Unable to connect to Krishiflow server. Please check your internet connection or try again."
+        );
+      } else if (error instanceof Error) {
         setError(error.message);
       } else {
         setError(
-          "Unable to connect to the server. Please try again."
+          "Something went wrong while creating your account. Please try again."
         );
       }
     } finally {
@@ -126,20 +168,17 @@ export default function RegisterPage() {
   return (
     <main className="min-h-screen bg-[#f7faf5]">
       <div className="grid min-h-screen lg:grid-cols-[0.85fr_1.15fr]">
-
         {/* =====================================================
             LEFT BRAND PANEL
         ===================================================== */}
 
         <section className="relative hidden overflow-hidden bg-emerald-950 lg:block">
-
           {/* Decorative circles */}
           <div className="absolute -left-40 -top-40 h-[550px] w-[550px] rounded-full bg-emerald-700/30 blur-3xl" />
 
           <div className="absolute -bottom-48 -right-48 h-[600px] w-[600px] rounded-full bg-amber-500/10 blur-3xl" />
 
           <div className="relative flex min-h-screen flex-col justify-between p-12 xl:p-16">
-
             {/* LOGO */}
             <Link
               href="/"
@@ -162,7 +201,6 @@ export default function RegisterPage() {
 
             {/* CONTENT */}
             <div className="max-w-xl">
-
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-700/50 bg-emerald-900/50 px-4 py-2 text-xs font-bold text-emerald-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 Join the digital mandi ecosystem
@@ -186,7 +224,6 @@ export default function RegisterPage() {
 
               {/* BENEFITS */}
               <div className="mt-10 space-y-4">
-
                 <Benefit
                   icon={<CalendarIcon />}
                   title="Plan before you visit"
@@ -204,15 +241,12 @@ export default function RegisterPage() {
                   title="Connected services"
                   text="Discover useful government schemes in one place."
                 />
-
               </div>
-
             </div>
 
             <p className="text-xs text-emerald-100/30">
               Krishiflow • Smart agricultural procurement
             </p>
-
           </div>
         </section>
 
@@ -221,12 +255,9 @@ export default function RegisterPage() {
         ===================================================== */}
 
         <section className="flex min-h-screen items-center justify-center px-5 py-8 sm:px-8">
-
           <div className="w-full max-w-xl">
-
             {/* MOBILE LOGO */}
             <div className="mb-8 lg:hidden">
-
               <Link
                 href="/"
                 className="flex items-center gap-3"
@@ -245,7 +276,6 @@ export default function RegisterPage() {
                   </p>
                 </div>
               </Link>
-
             </div>
 
             {/* BACK */}
@@ -274,12 +304,10 @@ export default function RegisterPage() {
 
             {/* REGISTER CARD */}
             <div className="mt-7 rounded-[1.7rem] border border-slate-200 bg-white p-5 shadow-xl shadow-emerald-950/5 sm:p-7">
-
               <form
                 onSubmit={handleRegister}
                 className="space-y-5"
               >
-
                 {/* =================================================
                     ROLE SELECTOR
                 ================================================= */}
@@ -290,7 +318,6 @@ export default function RegisterPage() {
                   </label>
 
                   <div className="grid grid-cols-3 gap-2">
-
                     <RoleButton
                       active={role === "FARMER"}
                       icon={<Sprout size={20} />}
@@ -311,7 +338,6 @@ export default function RegisterPage() {
                       title="Govt. Officer"
                       onClick={() => setRole("GOVT_OFFICER")}
                     />
-
                   </div>
                 </div>
 
@@ -372,7 +398,6 @@ export default function RegisterPage() {
                   </label>
 
                   <div className="relative">
-
                     <LockKeyhole
                       size={18}
                       className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
@@ -406,7 +431,6 @@ export default function RegisterPage() {
                         <Eye size={18} />
                       )}
                     </button>
-
                   </div>
 
                   <p className="mt-2 text-xs text-slate-400">
@@ -421,7 +445,6 @@ export default function RegisterPage() {
                   </label>
 
                   <div className="relative">
-
                     <LockKeyhole
                       size={18}
                       className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
@@ -457,7 +480,6 @@ export default function RegisterPage() {
                         <Eye size={18} />
                       )}
                     </button>
-
                   </div>
                 </div>
 
@@ -500,12 +522,10 @@ export default function RegisterPage() {
                     </>
                   )}
                 </button>
-
               </form>
 
               {/* LOGIN LINK */}
               <div className="mt-6 border-t border-slate-100 pt-5 text-center">
-
                 <p className="text-sm text-slate-500">
                   Already have an account?
                 </p>
@@ -516,9 +536,7 @@ export default function RegisterPage() {
                 >
                   Sign in to Krishiflow
                 </Link>
-
               </div>
-
             </div>
 
             {/* SECURITY */}
@@ -526,14 +544,12 @@ export default function RegisterPage() {
               <ShieldCheck size={15} />
               Your information is protected with secure authentication.
             </div>
-
           </div>
         </section>
       </div>
     </main>
   );
 }
-
 
 /* ============================================================
    ROLE BUTTON
@@ -575,7 +591,6 @@ function RoleButton({
   );
 }
 
-
 /* ============================================================
    INPUT FIELD
 ============================================================ */
@@ -596,7 +611,13 @@ function InputField({
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
-  inputMode?: "text" | "numeric" | "email" | "tel" | "url" | "search";
+  inputMode?:
+    | "text"
+    | "numeric"
+    | "email"
+    | "tel"
+    | "url"
+    | "search";
   maxLength?: number;
 }) {
   return (
@@ -606,7 +627,6 @@ function InputField({
       </label>
 
       <div className="relative">
-
         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
           {icon}
         </span>
@@ -620,12 +640,10 @@ function InputField({
           placeholder={placeholder}
           className="h-13 w-full rounded-xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
         />
-
       </div>
     </div>
   );
 }
-
 
 /* ============================================================
    BENEFIT
@@ -642,7 +660,6 @@ function Benefit({
 }) {
   return (
     <div className="flex items-center gap-4">
-
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-emerald-300">
         {icon}
       </div>
@@ -656,11 +673,9 @@ function Benefit({
           {text}
         </p>
       </div>
-
     </div>
   );
 }
-
 
 /* ============================================================
    CALENDAR ICON
