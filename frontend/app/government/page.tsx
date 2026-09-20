@@ -15,7 +15,6 @@ import {
   Ticket,
   ShieldCheck,
   Building2,
-  UserCheck,
   ArrowRight,
 } from "lucide-react";
 
@@ -92,154 +91,155 @@ function formatMoney(value: number | string | undefined) {
 }
 
 function getBuyerStatus(booking: Booking) {
-  return (
-    booking.buyerStatus ||
-    "PENDING"
-  ).toUpperCase();
+  return (booking.buyerStatus || "PENDING").toUpperCase();
 }
 
 function getGovernmentStatus(booking: Booking) {
+  return (booking.governmentStatus || "PENDING").toUpperCase();
+}
+
+function isFarmerPortalBooking(booking: Booking) {
   return (
-    booking.governmentStatus ||
-    "PENDING"
-  ).toUpperCase();
+    String(booking.source || "").toUpperCase() ===
+    "FARMER_PORTAL"
+  );
 }
 
 function formatBooking(row: any): Booking {
   return {
-    id: Number(row.id),
+    id: Number(row?.id),
 
     farmerName:
-      row.farmer_name ||
-      row.farmerName ||
+      row?.farmer_name ||
+      row?.farmerName ||
       "Farmer",
 
     mobile:
-      row.mobile ||
+      row?.mobile ||
       "Mobile registered",
 
     farmerId:
-      row.farmer_id ||
-      row.farmerId ||
+      row?.farmer_id ||
+      row?.farmerId ||
       "",
 
     crop:
-      row.crop ||
+      row?.crop ||
       "Crop",
 
     quantity:
-      row.quantity ??
+      row?.quantity ??
       0,
 
     unit:
-      row.unit ||
+      row?.unit ||
       "Quintal",
 
     mandi:
-      row.mandi ||
+      row?.mandi ||
       "Mandi",
 
     center:
-      row.center ||
+      row?.center ||
       "",
 
     city:
-      row.city ||
+      row?.city ||
       "",
 
     state:
-      row.state ||
+      row?.state ||
       "",
 
     bookingDate:
-      row.booking_date ||
-      row.bookingDate ||
+      row?.booking_date ||
+      row?.bookingDate ||
       "",
 
     slot:
-      row.slot ||
+      row?.slot ||
       "Scheduled slot",
 
     slotId:
-      row.slot_id ||
-      row.slotId ||
+      row?.slot_id ||
+      row?.slotId ||
       "",
 
     token:
-      row.token ||
-      `KRF-${row.id || "BOOKING"}`,
+      row?.token ||
+      `KRF-${row?.id || "BOOKING"}`,
 
     confirmationCode:
-      row.confirmation_code ||
-      row.confirmationCode ||
+      row?.confirmation_code ||
+      row?.confirmationCode ||
       "Verification code",
 
     status:
-      row.status ||
+      row?.status ||
       "PENDING",
 
     buyerStatus:
-      row.buyer_status ||
-      row.buyerStatus ||
+      row?.buyer_status ||
+      row?.buyerStatus ||
       "PENDING",
 
     governmentStatus:
-      row.government_status ||
-      row.governmentStatus ||
+      row?.government_status ||
+      row?.governmentStatus ||
       "PENDING",
 
     source:
-      row.source ||
+      row?.source ||
       "IVR",
 
     buyerName:
-      row.buyer_name ||
-      row.buyerName ||
+      row?.buyer_name ||
+      row?.buyerName ||
       "",
 
     buyerMobile:
-      row.buyer_mobile ||
-      row.buyerMobile ||
+      row?.buyer_mobile ||
+      row?.buyerMobile ||
       "",
 
     buyerRole:
-      row.buyer_role ||
-      row.buyerRole ||
+      row?.buyer_role ||
+      row?.buyerRole ||
       "",
 
     governmentName:
-      row.government_name ||
-      row.governmentName ||
+      row?.government_name ||
+      row?.governmentName ||
       "",
 
     stallNumber:
-      row.stall_number ||
-      row.stallNumber ||
+      row?.stall_number ||
+      row?.stallNumber ||
       "",
 
     gateNumber:
-      row.gate_number ||
-      row.gateNumber ||
+      row?.gate_number ||
+      row?.gateNumber ||
       "",
 
     mandiPrice:
-      row.mandi_price ??
-      row.mandiPrice ??
+      row?.mandi_price ??
+      row?.mandiPrice ??
       0,
 
     estimatedValue:
-      row.estimated_value ??
-      row.estimatedValue ??
+      row?.estimated_value ??
+      row?.estimatedValue ??
       0,
 
     qrData:
-      row.qr_data ||
-      row.qrData ||
+      row?.qr_data ||
+      row?.qrData ||
       "",
 
     createdAt:
-      row.created_at ||
-      row.createdAt ||
+      row?.created_at ||
+      row?.createdAt ||
       "",
   };
 }
@@ -249,7 +249,8 @@ function formatBooking(row: any): Booking {
 ------------------------------------------------------- */
 
 export default function GovernmentPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] =
+    useState<Booking[]>([]);
 
   const [loading, setLoading] =
     useState(true);
@@ -278,7 +279,7 @@ export default function GovernmentPage() {
     );
 
   /* -----------------------------------------------------
-     LOAD SAME BOOKINGS USED BY BUYER
+     LOAD BOOKINGS
   ----------------------------------------------------- */
 
   const getBookings = async (
@@ -293,18 +294,14 @@ export default function GovernmentPage() {
 
       setMessage("");
 
-      /*
-       * IMPORTANT:
-       * Government and Buyer now read the SAME
-       * booking collection.
-       */
       const response = await fetch(
         `${API_URL}/api/buyer/bookings`,
         {
           method: "GET",
           cache: "no-store",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
         }
       );
@@ -406,30 +403,50 @@ export default function GovernmentPage() {
 
       let matchesStatus = true;
 
-      if (statusFilter === "BUYER_ACCEPTED") {
+      if (
+        statusFilter ===
+        "BUYER_ACCEPTED"
+      ) {
         matchesStatus =
           buyerStatus === "ACCEPTED";
       } else if (
-        statusFilter === "GOVT_PENDING"
+        statusFilter ===
+        "GOVT_PENDING"
       ) {
         matchesStatus =
-          buyerStatus === "ACCEPTED" &&
-          governmentStatus === "PENDING";
+          governmentStatus ===
+          "PENDING" &&
+          (
+            buyerStatus ===
+              "ACCEPTED" ||
+            isFarmerPortalBooking(
+              booking
+            )
+          );
       } else if (
-        statusFilter === "APPROVED"
+        statusFilter ===
+        "APPROVED"
       ) {
         matchesStatus =
-          governmentStatus === "ACCEPTED";
+          governmentStatus ===
+          "ACCEPTED";
       } else if (
-        statusFilter === "DECLINED"
+        statusFilter ===
+        "DECLINED"
       ) {
         matchesStatus =
-          governmentStatus === "DECLINED";
+          governmentStatus ===
+          "DECLINED";
       } else if (
-        statusFilter === "WAITING_BUYER"
+        statusFilter ===
+        "WAITING_BUYER"
       ) {
         matchesStatus =
-          buyerStatus !== "ACCEPTED";
+          buyerStatus !==
+            "ACCEPTED" &&
+          !isFarmerPortalBooking(
+            booking
+          );
       }
 
       const searchableText = [
@@ -447,6 +464,7 @@ export default function GovernmentPage() {
         booking.buyerName,
         booking.stallNumber,
         booking.gateNumber,
+        booking.source,
       ]
         .join(" ")
         .toLowerCase();
@@ -479,17 +497,25 @@ export default function GovernmentPage() {
     bookings.filter(
       (booking) =>
         getBuyerStatus(booking) !==
-        "ACCEPTED"
+          "ACCEPTED" &&
+        !isFarmerPortalBooking(
+          booking
+        )
     ).length;
 
   const governmentPending =
     bookings.filter(
       (booking) =>
-        getBuyerStatus(booking) ===
-          "ACCEPTED" &&
         getGovernmentStatus(
           booking
-        ) === "PENDING"
+        ) === "PENDING" &&
+        (
+          getBuyerStatus(booking) ===
+            "ACCEPTED" ||
+          isFarmerPortalBooking(
+            booking
+          )
+        )
     ).length;
 
   const approvedBookings =
@@ -515,13 +541,23 @@ export default function GovernmentPage() {
   const handleAccept = async (
     booking: Booking
   ) => {
+    const farmerPortal =
+      isFarmerPortalBooking(
+        booking
+      );
+
     /*
-     * Government approval is allowed only
-     * after Buyer/Mandi Officer approval.
+     * IVR bookings still require
+     * Buyer/Mandi Officer approval.
+     *
+     * Farmer Portal bookings can
+     * directly reach Government.
      */
+
     if (
+      !farmerPortal &&
       getBuyerStatus(booking) !==
-      "ACCEPTED"
+        "ACCEPTED"
     ) {
       setMessage(
         `Booking ${booking.token} is waiting for Buyer/Mandi Officer approval.`
@@ -541,30 +577,31 @@ export default function GovernmentPage() {
       setMessage("");
 
       const governmentName =
-        typeof window !== "undefined"
+        typeof window !==
+        "undefined"
           ? localStorage.getItem(
               "governmentName"
             ) ||
             "Government Officer"
           : "Government Officer";
 
-      /*
-       * This endpoint will be connected
-       * properly after we update buyerRoutes.js.
-       */
       const response = await fetch(
         `${API_URL}/api/buyer/government/bookings/${booking.id}/accept`,
         {
           method: "PATCH",
+
           headers: {
             "Content-Type":
               "application/json",
           },
+
           body: JSON.stringify({
             governmentName,
+
             stallNumber:
               booking.stallNumber ||
               "",
+
             gateNumber:
               booking.gateNumber ||
               "",
@@ -655,7 +692,9 @@ export default function GovernmentPage() {
         `Decline government approval for ${booking.token}?`
       );
 
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
 
     try {
       setActionLoading({
@@ -669,6 +708,7 @@ export default function GovernmentPage() {
         `${API_URL}/api/buyer/government/bookings/${booking.id}/decline`,
         {
           method: "PATCH",
+
           headers: {
             "Content-Type":
               "application/json",
@@ -771,6 +811,7 @@ export default function GovernmentPage() {
   return (
     <main className="min-h-screen bg-[#F5F7F3] text-slate-800">
       {/* HEADER */}
+
       <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
@@ -829,6 +870,7 @@ export default function GovernmentPage() {
       </header>
 
       {/* HERO */}
+
       <section className="border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -837,6 +879,7 @@ export default function GovernmentPage() {
                 <Building2
                   size={14}
                 />
+
                 PROCUREMENT CONTROL
               </div>
 
@@ -845,11 +888,10 @@ export default function GovernmentPage() {
               </h2>
 
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
-                Review the same farmer
-                bookings processed by the
-                Mandi Officer and verify
-                government approval from
-                one connected dashboard.
+                Review farmer bookings
+                and verify government
+                approval from one
+                connected dashboard.
               </p>
             </div>
 
@@ -876,6 +918,7 @@ export default function GovernmentPage() {
           </div>
 
           {/* FLOW INDICATOR */}
+
           <div className="mt-7 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-[#F8FAF8] p-4 sm:flex-row sm:items-center sm:justify-between">
             <FlowStep
               number="01"
@@ -890,7 +933,7 @@ export default function GovernmentPage() {
 
             <FlowStep
               number="02"
-              label="Buyer Approval"
+              label="Buyer Approval / Direct Farmer"
               active
             />
 
@@ -919,8 +962,10 @@ export default function GovernmentPage() {
       </section>
 
       {/* CONTENT */}
+
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* STATS */}
+
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <StatCard
             title="Total Bookings"
@@ -968,6 +1013,7 @@ export default function GovernmentPage() {
         </div>
 
         {/* MESSAGE */}
+
         {message && (
           <div
             className={`mt-5 rounded-2xl border px-4 py-3 text-sm font-medium shadow-sm ${
@@ -985,6 +1031,7 @@ export default function GovernmentPage() {
         )}
 
         {/* FILTER BAR */}
+
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3">
             <div className="relative">
@@ -1054,6 +1101,7 @@ export default function GovernmentPage() {
         </div>
 
         {/* RESULTS HEADER */}
+
         <div className="mt-7 flex items-center justify-between">
           <div>
             <h3 className="text-xl font-black text-slate-900">
@@ -1070,6 +1118,7 @@ export default function GovernmentPage() {
         </div>
 
         {/* LOADING */}
+
         {loading && (
           <div className="mt-6 grid gap-4">
             {[1, 2, 3].map(
@@ -1084,6 +1133,7 @@ export default function GovernmentPage() {
         )}
 
         {/* EMPTY */}
+
         {!loading &&
           filteredBookings.length ===
             0 && (
@@ -1099,15 +1149,17 @@ export default function GovernmentPage() {
               </h3>
 
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                Try changing the search
-                or filter. New farmer
-                bookings will appear here
+                Try changing the
+                search or filter.
+                New farmer bookings
+                will appear here
                 automatically.
               </p>
             </div>
           )}
 
         {/* BOOKINGS */}
+
         {!loading &&
           filteredBookings.length >
             0 && (
@@ -1241,6 +1293,11 @@ function BookingCard({
       booking
     );
 
+  const farmerPortal =
+    isFarmerPortalBooking(
+      booking
+    );
+
   const isAccepting =
     actionLoading.id ===
       booking.id &&
@@ -1260,6 +1317,20 @@ function BookingCard({
   const buyerApproved =
     buyerStatus === "ACCEPTED";
 
+  /*
+   * IMPORTANT WORKFLOW FIX
+   *
+   * IVR:
+   * Buyer must accept first.
+   *
+   * Farmer Portal:
+   * Government can directly approve/decline.
+   */
+
+  const governmentReady =
+    farmerPortal ||
+    buyerApproved;
+
   const governmentApproved =
     governmentStatus ===
     "ACCEPTED";
@@ -1271,6 +1342,7 @@ function BookingCard({
   return (
     <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
       {/* CARD HEADER */}
+
       <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
@@ -1317,7 +1389,36 @@ function BookingCard({
         </div>
       </div>
 
+      {/* SOURCE */}
+
+      <div className="border-b border-slate-100 bg-[#FAFBF9] px-5 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
+            Booking Source
+          </span>
+
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-black ${
+              farmerPortal
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-sky-100 text-sky-700"
+            }`}
+          >
+            {farmerPortal
+              ? "FARMER PORTAL"
+              : "IVR"}
+          </span>
+
+          {farmerPortal && (
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-black text-amber-700">
+              DIRECT GOVERNMENT VERIFICATION
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* DETAILS */}
+
       <div className="grid gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
         <Detail
           icon={
@@ -1357,6 +1458,7 @@ function BookingCard({
       </div>
 
       {/* SECONDARY DETAILS */}
+
       <div className="grid gap-3 border-t border-slate-100 bg-[#FAFBF9] px-5 py-4 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
         <MiniDetail
           label="Time Slot"
@@ -1389,6 +1491,7 @@ function BookingCard({
       </div>
 
       {/* WORKFLOW STATUS */}
+
       <div className="border-t border-slate-100 px-5 py-5 sm:px-6">
         <div className="mb-4 flex items-center gap-2">
           <ShieldCheck
@@ -1403,9 +1506,12 @@ function BookingCard({
 
         <div className="grid gap-3 md:grid-cols-2">
           {/* BUYER STATUS */}
+
           <div
             className={`rounded-2xl border p-4 ${
-              buyerApproved
+              farmerPortal
+                ? "border-slate-200 bg-slate-50"
+                : buyerApproved
                 ? "border-emerald-200 bg-emerald-50"
                 : "border-amber-200 bg-amber-50"
             }`}
@@ -1417,11 +1523,17 @@ function BookingCard({
                 </p>
 
                 <p className="mt-1 text-sm font-black text-slate-900">
-                  Mandi Officer
+                  {farmerPortal
+                    ? "Farmer Portal"
+                    : "Mandi Officer"}
                 </p>
               </div>
 
-              {buyerApproved ? (
+              {farmerPortal ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black text-slate-600">
+                  DIRECT FLOW
+                </span>
+              ) : buyerApproved ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-black text-emerald-700">
                   <CheckCircle2
                     size={13}
@@ -1440,10 +1552,16 @@ function BookingCard({
 
             <div className="mt-3 grid grid-cols-3 gap-3">
               <MiniDetail
-                label="Buyer"
+                label={
+                  farmerPortal
+                    ? "Source"
+                    : "Buyer"
+                }
                 value={
-                  booking.buyerName ||
-                  "Buyer officer"
+                  farmerPortal
+                    ? "Farmer Portal"
+                    : booking.buyerName ||
+                      "Buyer officer"
                 }
               />
 
@@ -1466,6 +1584,7 @@ function BookingCard({
           </div>
 
           {/* GOVERNMENT STATUS */}
+
           <div
             className={`rounded-2xl border p-4 ${
               governmentApproved
@@ -1507,6 +1626,7 @@ function BookingCard({
       </div>
 
       {/* VALUE */}
+
       <div className="grid gap-3 border-t border-slate-100 px-5 py-4 sm:grid-cols-2 sm:px-6">
         <div className="rounded-2xl bg-[#F8FAF8] p-4">
           <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
@@ -1515,7 +1635,8 @@ function BookingCard({
 
           <p className="mt-1 text-base font-black text-slate-800">
             {Number(
-              booking.mandiPrice || 0
+              booking.mandiPrice ||
+                0
             )
               ? `₹${Number(
                   booking.mandiPrice
@@ -1540,8 +1661,11 @@ function BookingCard({
       </div>
 
       {/* ACTIONS */}
+
       <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-5 sm:px-6">
-        {!buyerApproved &&
+        {/* WAITING FOR BUYER */}
+
+        {!governmentReady &&
           governmentStatus ===
             "PENDING" && (
             <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -1556,15 +1680,19 @@ function BookingCard({
                 </p>
 
                 <p className="mt-0.5 text-xs text-amber-700">
-                  The Mandi Officer must
-                  accept this booking before
-                  Government verification.
+                  The Mandi Officer
+                  must accept this
+                  booking before
+                  Government
+                  verification.
                 </p>
               </div>
             </div>
           )}
 
-        {buyerApproved &&
+        {/* GOVERNMENT ACTIONS */}
+
+        {governmentReady &&
           governmentStatus ===
             "PENDING" && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1575,15 +1703,18 @@ function BookingCard({
                 </p>
 
                 <p className="mt-1 text-xs text-slate-500">
-                  Buyer has accepted this
-                  farmer booking.
+                  {farmerPortal
+                    ? "This Farmer Portal booking can be directly reviewed by the Government Officer."
+                    : "Buyer has accepted this farmer booking."}
                 </p>
               </div>
 
               <div className="flex w-full gap-3 sm:w-auto">
                 <button
                   onClick={() =>
-                    onDecline(booking)
+                    onDecline(
+                      booking
+                    )
                   }
                   disabled={
                     isProcessing
@@ -1608,7 +1739,9 @@ function BookingCard({
 
                 <button
                   onClick={() =>
-                    onAccept(booking)
+                    onAccept(
+                      booking
+                    )
                   }
                   disabled={
                     isProcessing
@@ -1634,6 +1767,8 @@ function BookingCard({
             </div>
           )}
 
+        {/* GOVERNMENT APPROVED */}
+
         {governmentApproved && (
           <div className="flex items-center gap-3 rounded-2xl bg-[#E8F4EE] px-4 py-3 text-sm font-bold text-[#176B45]">
             <CheckCircle2
@@ -1646,12 +1781,15 @@ function BookingCard({
               </p>
 
               <p className="mt-0.5 text-xs font-medium text-[#176B45]/70">
-                This booking can proceed to
-                the next procurement stage.
+                This booking can
+                proceed to the next
+                procurement stage.
               </p>
             </div>
           </div>
         )}
+
+        {/* GOVERNMENT DECLINED */}
 
         {governmentDeclined && (
           <div className="flex items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-600">
@@ -1663,19 +1801,24 @@ function BookingCard({
               </p>
 
               <p className="mt-0.5 text-xs font-medium text-red-500">
-                This procurement request was
-                not approved.
+                This procurement
+                request was not
+                approved.
               </p>
             </div>
           </div>
         )}
 
+        {/* FOOTER */}
+
         <div className="flex items-center justify-between text-xs text-slate-400">
           <span>
             Source:{" "}
             <span className="font-bold text-slate-500">
-              {booking.source ||
-                "IVR"}
+              {farmerPortal
+                ? "FARMER_PORTAL"
+                : booking.source ||
+                  "IVR"}
             </span>
           </span>
 
