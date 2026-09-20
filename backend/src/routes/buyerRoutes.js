@@ -4,7 +4,7 @@ const { pool } = require("../config/db");
 const router = express.Router();
 
 /* =========================================================
-   BUYER — GET ALL BOOKINGS
+   MANDI BUYER — GET ALL BOOKINGS
    GET /api/buyer/bookings
 ========================================================= */
 
@@ -35,7 +35,7 @@ router.get("/bookings", async (req, res) => {
 
 
 /* =========================================================
-   BUYER — ACCEPT BOOKING
+   MANDI BUYER — ACCEPT BOOKING
    PATCH /api/buyer/bookings/:id/accept
 ========================================================= */
 
@@ -91,12 +91,12 @@ router.patch("/bookings/:id/accept", async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            message: "Booking accepted successfully.",
+            message: "Mandi Buyer accepted the booking successfully.",
             booking: result.rows[0]
         });
 
     } catch (error) {
-        console.error("Accept booking error:", error);
+        console.error("Mandi Buyer accept error:", error);
 
         return res.status(500).json({
             success: false,
@@ -107,7 +107,7 @@ router.patch("/bookings/:id/accept", async (req, res) => {
 
 
 /* =========================================================
-   BUYER — DECLINE BOOKING
+   MANDI BUYER — DECLINE BOOKING
    PATCH /api/buyer/bookings/:id/decline
 ========================================================= */
 
@@ -136,12 +136,12 @@ router.patch("/bookings/:id/decline", async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            message: "Booking declined successfully.",
+            message: "Mandi Buyer declined the booking successfully.",
             booking: result.rows[0]
         });
 
     } catch (error) {
-        console.error("Decline booking error:", error);
+        console.error("Mandi Buyer decline error:", error);
 
         return res.status(500).json({
             success: false,
@@ -152,8 +152,11 @@ router.patch("/bookings/:id/decline", async (req, res) => {
 
 
 /* =========================================================
-   GOVERNMENT — GET ALL BOOKINGS
+   GOVERNMENT BUYER — GET ALL BOOKINGS
    GET /api/buyer/government/bookings
+
+   Government is ALSO a buyer.
+   Government Buyer works independently from Mandi Buyer.
 ========================================================= */
 
 router.get("/government/bookings", async (req, res) => {
@@ -171,22 +174,24 @@ router.get("/government/bookings", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Government bookings error:", error);
+        console.error("Government Buyer bookings error:", error);
 
         return res.status(500).json({
             success: false,
-            message: "Server error while fetching government bookings."
+            message: "Server error while fetching government buyer bookings."
         });
     }
 });
 
 
 /* =========================================================
-   GOVERNMENT — ACCEPT BOOKING
+   GOVERNMENT BUYER — ACCEPT BOOKING
    PATCH /api/buyer/government/bookings/:id/accept
 
-   Government does NOT require officer details.
-   Buyer must approve first.
+   IMPORTANT:
+   Government Buyer is INDEPENDENT.
+
+   It does NOT require Mandi Buyer acceptance first.
 ========================================================= */
 
 router.patch(
@@ -195,7 +200,6 @@ router.patch(
         try {
             const { id } = req.params;
 
-            // Check booking
             const existing = await pool.query(
                 `
                 SELECT *
@@ -212,24 +216,11 @@ router.patch(
                 });
             }
 
-            const booking = existing.rows[0];
-
-            // Buyer must approve first
-            if (booking.buyer_status !== "ACCEPTED") {
-                return res.status(400).json({
-                    success: false,
-                    message:
-                        "Government approval is allowed only after Buyer accepts the booking."
-                });
-            }
-
-            // Government approval
             const result = await pool.query(
                 `
                 UPDATE bookings
                 SET
-                    government_status = 'ACCEPTED',
-                    status = 'ACCEPTED'
+                    government_status = 'ACCEPTED'
                 WHERE id = $1
                 RETURNING *
                 `,
@@ -238,20 +229,20 @@ router.patch(
 
             return res.status(200).json({
                 success: true,
-                message: "Government approval completed successfully.",
+                message: "Government Buyer accepted the booking successfully.",
                 booking: result.rows[0]
             });
 
         } catch (error) {
             console.error(
-                "Government accept booking error:",
+                "Government Buyer accept error:",
                 error
             );
 
             return res.status(500).json({
                 success: false,
                 message:
-                    "Server error while approving government booking."
+                    "Server error while accepting government buyer booking."
             });
         }
     }
@@ -259,10 +250,11 @@ router.patch(
 
 
 /* =========================================================
-   GOVERNMENT — DECLINE BOOKING
+   GOVERNMENT BUYER — DECLINE BOOKING
    PATCH /api/buyer/government/bookings/:id/decline
 
-   Buyer must approve first.
+   Government Buyer is INDEPENDENT.
+   It does NOT require Mandi Buyer acceptance first.
 ========================================================= */
 
 router.patch(
@@ -287,23 +279,11 @@ router.patch(
                 });
             }
 
-            const booking = existing.rows[0];
-
-            // Buyer must approve first
-            if (booking.buyer_status !== "ACCEPTED") {
-                return res.status(400).json({
-                    success: false,
-                    message:
-                        "Government can review a booking only after Buyer accepts it."
-                });
-            }
-
             const result = await pool.query(
                 `
                 UPDATE bookings
                 SET
-                    government_status = 'DECLINED',
-                    status = 'DECLINED'
+                    government_status = 'DECLINED'
                 WHERE id = $1
                 RETURNING *
                 `,
@@ -312,20 +292,20 @@ router.patch(
 
             return res.status(200).json({
                 success: true,
-                message: "Government booking declined successfully.",
+                message: "Government Buyer declined the booking successfully.",
                 booking: result.rows[0]
             });
 
         } catch (error) {
             console.error(
-                "Government decline booking error:",
+                "Government Buyer decline error:",
                 error
             );
 
             return res.status(500).json({
                 success: false,
                 message:
-                    "Server error while declining government booking."
+                    "Server error while declining government buyer booking."
             });
         }
     }
