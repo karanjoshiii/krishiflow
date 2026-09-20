@@ -242,9 +242,20 @@ export default function BookingPage() {
 
   /* =========================================================
      BOOKING
+     
+     IMPORTANT:
+     The old code only saved the booking in localStorage.
+
+     This version also sends the booking to the existing
+     backend /api/ivr/booking endpoint.
+
+     That means the booking is inserted into the SAME
+     bookings table used by IVR.
+
+     IVR FLOW IS NOT CHANGED.
   ========================================================= */
 
-  const handleBooking = () => {
+  const handleBooking = async () => {
     setError("");
 
     if (!quantity || Number(quantity) <= 0) {
@@ -269,92 +280,70 @@ export default function BookingPage() {
 
     setLoading(true);
 
-    /* =========================================================
-       GET LOGGED-IN FARMER
-    ========================================================= */
-
-    let loggedInUser: {
-      name?: string;
-      mobile?: string;
-      email?: string;
-      role?: string;
-    } | null = null;
-
     try {
-      const savedUser = localStorage.getItem("user");
+      /* =====================================================
+         GET LOGGED-IN FARMER
+      ===================================================== */
 
-      if (savedUser) {
-        loggedInUser = JSON.parse(savedUser);
+      let loggedInUser: {
+        id?: string | number;
+        userId?: string | number;
+        name?: string;
+        mobile?: string;
+        email?: string;
+        role?: string;
+      } | null = null;
+
+      try {
+        const savedUser = localStorage.getItem("user");
+
+        if (savedUser) {
+          loggedInUser = JSON.parse(savedUser);
+        }
+      } catch {
+        console.log("Could not read logged-in user.");
       }
-    } catch {
-      console.log("Could not read logged-in user.");
-    }
 
-    /* =========================================================
-       GENERATE TOKEN + CONFIRMATION CODE
-    ========================================================= */
+      /* =====================================================
+         CHECK FARMER ACCOUNT
+      ===================================================== */
 
-    const token =
-      "KF-" +
-      Math.floor(100000 + Math.random() * 900000);
+      if (!loggedInUser?.name) {
+        setError(
+          "Farmer account details were not found. Please login again."
+        );
+        setLoading(false);
+        return;
+      }
 
-    const confirmationCode = String(
-      Math.floor(100000 + Math.random() * 900000)
-    );
+      if (!loggedInUser?.mobile) {
+        setError(
+          "Farmer mobile number was not found. Please login again."
+        );
+        setLoading(false);
+        return;
+      }
 
-    /* =========================================================
-       CREATE BOOKING
-    ========================================================= */
+      /* =====================================================
+         GENERATE TOKEN + CONFIRMATION CODE
+      ===================================================== */
 
-    const booking = {
-      id: `booking-${Date.now()}`,
+      const token =
+        "KF-" +
+        Math.floor(100000 + Math.random() * 900000);
 
-      /* REAL LOGGED-IN FARMER DETAILS */
-      farmerName: loggedInUser?.name || "Farmer",
-      farmerMobile: loggedInUser?.mobile || "",
-      farmerEmail: loggedInUser?.email || "",
+      const confirmationCode = String(
+        Math.floor(100000 + Math.random() * 900000)
+      );
 
-      crop: activeCrop,
-      quantity: String(quantity),
-      unit: cropData?.unit || "Quintal",
+      /* =====================================================
+         QR DATA
+      ===================================================== */
 
-      harvestDate: cropData?.harvestDate || "",
-      description: cropData?.description || "",
-
-      mandi: activeMandi.name,
-      center: activeMandi.name,
-      city: activeMandi.city || "",
-      state: activeMandi.state || "",
-      distance: activeMandi.distance || "",
-
-      mandiPrice: activeMandi.price || 0,
-      estimatedValue,
-
-      date,
-      slot,
-      slotId: selectedSlot?.id || "",
-
-      token,
-      confirmationCode,
-
-      status: "PENDING",
-
-      buyerStatus: "PENDING",
-      governmentStatus: "PENDING",
-
-      /* BUYER DETAILS WILL BE ADDED WHEN BUYER ACCEPTS */
-      buyerName: "",
-      buyerMobile: "",
-      buyerRole: "",
-      stallNumber: "",
-      gateNumber: "",
-      buyerAcceptedAt: "",
-
-      /* QR DATA */
-      qrData: JSON.stringify({
+      const qrData = JSON.stringify({
         token,
-        farmerName: loggedInUser?.name || "Farmer",
-        farmerMobile: loggedInUser?.mobile || "",
+        farmerName: loggedInUser.name,
+        farmerMobile: loggedInUser.mobile,
         crop: activeCrop,
         quantity: String(quantity),
         unit: cropData?.unit || "Quintal",
@@ -363,66 +352,375 @@ export default function BookingPage() {
         state: activeMandi.state || "",
         date,
         slot: selectedSlot?.label || "",
-      }),
+      });
 
-      createdAt: new Date().toISOString(),
-    };
+      /* =====================================================
+         API URL
+      ===================================================== */
 
-    /* =========================================================
-       SAVE BOOKING
-    ========================================================= */
+      const API_URL =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://krishiflow-backend.onrender.com";
 
-    localStorage.setItem(
-      "krishiflow_booking",
-      JSON.stringify(booking)
-    );
+      /* =====================================================
+         SEND FARMER BOOKING TO BACKEND
+         
+         This uses the EXISTING booking endpoint.
 
-    /* =========================================================
-       CREATE BUYER + GOVERNMENT NOTIFICATION
-    ========================================================= */
+         We are NOT changing the IVR backend.
+         We are NOT creating a new database table.
+         We are NOT creating a new database column.
+      ===================================================== */
 
-    const notification = {
-      id: `notification-${Date.now()}`,
-      type: "NEW_BOOKING",
+      const response = await fetch(
+        `${API_URL}/api/ivr/booking`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            guestId: null,
 
-      token,
+            farmerName: loggedInUser.name,
 
-      farmerName: loggedInUser?.name || "Farmer",
-      farmerMobile: loggedInUser?.mobile || "",
+            mobile: loggedInUser.mobile,
 
-      crop: activeCrop,
-      quantity: String(quantity),
-      unit: cropData?.unit || "Quintal",
+            farmerId:
+              loggedInUser.id ||
+              loggedInUser.userId ||
+              null,
 
-      mandi: activeMandi.name,
-      city: activeMandi.city || "",
-      state: activeMandi.state || "",
+            crop: activeCrop,
 
-      date,
-      slot: selectedSlot?.label || "",
+            quantity: Number(quantity),
 
-      estimatedValue,
+            unit: cropData?.unit || "Quintal",
 
-      createdAt: new Date().toISOString(),
+            mandi: activeMandi.name,
 
-      recipients: [
-        "BUYER",
-        "GOVT_OFFICER",
-      ],
-    };
+            center: activeMandi.name,
 
-    localStorage.setItem(
-      "krishiflow_booking_notification",
-      JSON.stringify(notification)
-    );
+            city: activeMandi.city || "",
 
-    /* =========================================================
-       GO TO DIGITAL TICKET
-    ========================================================= */
+            state: activeMandi.state || "",
 
-    setTimeout(() => {
-      window.location.href = "/farmer/ticket";
-    }, 900);
+            bookingDate: date,
+
+            slot:
+              selectedSlot?.label ||
+              slot,
+
+            slotId:
+              selectedSlot?.id ||
+              slot,
+
+            token,
+
+            confirmationCode,
+
+            /*
+             * This tells the database/dashboard that
+             * this booking came from the Farmer Portal.
+             *
+             * It does NOT affect the IVR flow.
+             */
+            source: "FARMER_PORTAL",
+
+            buyerStatus: "PENDING",
+
+            governmentStatus: "PENDING",
+
+            mandiPrice:
+              Number(activeMandi.price || 0),
+
+            estimatedValue,
+
+            qrData,
+          }),
+        }
+      );
+
+      /* =====================================================
+         READ BACKEND RESPONSE
+      ===================================================== */
+
+      let data: any = null;
+
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || !data?.success) {
+        throw new Error(
+          data?.message ||
+            "Booking could not be saved to the server."
+        );
+      }
+
+      /* =====================================================
+         USE DATABASE BOOKING
+         
+         Backend returns the actual row created in
+         the bookings table.
+
+         We convert it to the format used by the
+         Farmer Ticket page.
+      ===================================================== */
+
+      const savedBooking = data.booking || {};
+
+      const booking = {
+        id:
+          savedBooking.id ||
+          `booking-${Date.now()}`,
+
+        /* FARMER */
+        farmerName:
+          savedBooking.farmer_name ||
+          loggedInUser.name ||
+          "Farmer",
+
+        farmerMobile:
+          savedBooking.mobile ||
+          loggedInUser.mobile ||
+          "",
+
+        farmerEmail:
+          loggedInUser.email || "",
+
+        farmerId:
+          savedBooking.farmer_id ||
+          loggedInUser.id ||
+          loggedInUser.userId ||
+          "",
+
+        /* CROP */
+        crop:
+          savedBooking.crop ||
+          activeCrop,
+
+        quantity: String(
+          savedBooking.quantity ??
+            quantity
+        ),
+
+        unit:
+          savedBooking.unit ||
+          cropData?.unit ||
+          "Quintal",
+
+        harvestDate:
+          cropData?.harvestDate ||
+          "",
+
+        description:
+          cropData?.description ||
+          "",
+
+        /* MANDI */
+        mandi:
+          savedBooking.mandi ||
+          activeMandi.name,
+
+        center:
+          savedBooking.center ||
+          activeMandi.name,
+
+        city:
+          savedBooking.city ||
+          activeMandi.city ||
+          "",
+
+        state:
+          savedBooking.state ||
+          activeMandi.state ||
+          "",
+
+        distance:
+          activeMandi.distance ||
+          "",
+
+        /* PRICE */
+        mandiPrice:
+          Number(
+            savedBooking.mandi_price ??
+              activeMandi.price ??
+              0
+          ),
+
+        estimatedValue:
+          Number(
+            savedBooking.estimated_value ??
+              estimatedValue
+          ),
+
+        /* DATE + SLOT */
+        date:
+          savedBooking.booking_date ||
+          date,
+
+        bookingDate:
+          savedBooking.booking_date ||
+          date,
+
+        slot:
+          savedBooking.slot ||
+          selectedSlot?.label ||
+          slot,
+
+        slotId:
+          savedBooking.slot_id ||
+          selectedSlot?.id ||
+          slot,
+
+        /* TOKEN */
+        token:
+          savedBooking.token ||
+          token,
+
+        confirmationCode:
+          savedBooking.confirmation_code ||
+          confirmationCode,
+
+        /* STATUS */
+        status:
+          savedBooking.status ||
+          "PENDING",
+
+        buyerStatus:
+          savedBooking.buyer_status ||
+          "PENDING",
+
+        governmentStatus:
+          savedBooking.government_status ||
+          "PENDING",
+
+        /* BUYER DETAILS */
+        buyerName:
+          savedBooking.buyer_name ||
+          "",
+
+        buyerMobile:
+          savedBooking.buyer_mobile ||
+          "",
+
+        buyerRole:
+          savedBooking.buyer_role ||
+          "",
+
+        stallNumber:
+          savedBooking.stall_number ||
+          "",
+
+        gateNumber:
+          savedBooking.gate_number ||
+          "",
+
+        buyerAcceptedAt:
+          "",
+
+        /* QR */
+        qrData:
+          savedBooking.qr_data ||
+          qrData,
+
+        /* SOURCE */
+        source:
+          savedBooking.source ||
+          "FARMER_PORTAL",
+
+        createdAt:
+          savedBooking.created_at ||
+          new Date().toISOString(),
+      };
+
+      /* =====================================================
+         SAVE DATABASE BOOKING LOCALLY
+         
+         This is ONLY for the Farmer Ticket page.
+         The important database save has already happened
+         above.
+      ===================================================== */
+
+      localStorage.setItem(
+        "krishiflow_booking",
+        JSON.stringify(booking)
+      );
+
+      /* =====================================================
+         LOCAL NOTIFICATION
+         
+         This is kept for the existing frontend behaviour.
+         Buyer/Government dashboards should now get the
+         booking from the database, not this notification.
+      ===================================================== */
+
+      const notification = {
+        id: `notification-${Date.now()}`,
+
+        type: "NEW_BOOKING",
+
+        token: booking.token,
+
+        farmerName: booking.farmerName,
+
+        farmerMobile: booking.farmerMobile,
+
+        crop: booking.crop,
+
+        quantity: booking.quantity,
+
+        unit: booking.unit,
+
+        mandi: booking.mandi,
+
+        city: booking.city,
+
+        state: booking.state,
+
+        date: booking.date,
+
+        slot: booking.slot,
+
+        estimatedValue:
+          booking.estimatedValue,
+
+        createdAt:
+          new Date().toISOString(),
+
+        recipients: [
+          "BUYER",
+          "GOVT_OFFICER",
+        ],
+      };
+
+      localStorage.setItem(
+        "krishiflow_booking_notification",
+        JSON.stringify(notification)
+      );
+
+      /* =====================================================
+         SUCCESS
+      ===================================================== */
+
+      window.location.href =
+        "/farmer/ticket";
+    } catch (bookingError: any) {
+      console.error(
+        "Farmer booking error:",
+        bookingError
+      );
+
+      setError(
+        bookingError?.message ||
+          "Something went wrong while creating the booking. Please try again."
+      );
+
+      setLoading(false);
+    }
   };
 
   /* =========================================================
@@ -928,7 +1226,7 @@ export default function BookingPage() {
                   {loading ? (
                     <>
                       <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                      Generating Digital Entry Pass...
+                      Saving Booking...
                     </>
                   ) : (
                     <>
